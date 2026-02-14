@@ -9,13 +9,12 @@ export enum GamePhase {
   GAMEOVER = 'GAMEOVER',
 }
 
-export type Language = 'tr' | 'en';
 export type GameMode = 'SINGLE';
 
 
 export interface Chapter {
   id: number;
-  name: { tr: string; en: string };
+  name: string;
   items: string[];
   isMixed?: boolean;
   categories?: string[][];

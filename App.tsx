@@ -1,147 +1,16 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { GamePhase, UserData, Chapter, LevelConfig, Language, GameMode } from './types';
+import { GamePhase, UserData, Chapter, LevelConfig, GameMode } from './types';
 import { CHAPTERS, COLOR_MAP, getLevelConfig, INITIAL_LIVES, CHECK_LIMIT_PER_CHAPTER, ITEM_TRANSLATIONS, SPORTS } from './constants';
 import { storageService } from './services/storageService';
 import { audioService } from './services/audioService';
 import { MatchingMemory } from './components/MatchingMemory';
 import { PathFollowing } from './components/PathFollowing';
 
-const translations = {
-  tr: {
-    title: "MEMORY STACKER",
-    brand: "Mind Tower",
-    subtitle: "Hafızanın sınırlarını zorlamaya hazır mısın?",
-    username: "Kullanıcı Adı",
-    play: "GİRİŞ YAP",
 
-    welcome: "Hoşgeldin",
-    selectMode: "Oyun Modu Seç",
-    singlePlayer: "Tek Oyunculu",
-    competitive: "Yarışma Modu",
-    createRoom: "Oda Oluştur",
-    joinRoom: "Odaya Katıl",
-    roomCode: "Oda Kodu",
-    enterCode: "Kodu Girin",
-    waitingOpponent: "Rakip Bekleniyor...",
-    opponentJoined: "Rakip Bağlandı!",
-    ready: "HAZIRIM",
-    readyShort: "HAZIR",
-    waitingShort: "BEKLENİYOR",
-    waitingForHost: "Ev sahibinin oyunu başlatması bekleniyor...",
-    startRace: "YARIŞI BAŞLAT",
-    host: "EV SAHİBİ",
-    guest: "MİSAFİR",
-    score: "Skor",
-    stage: "Aşama",
-    chapter: "Bölüm",
-    control: "Kontrol",
-    targetStack: "HEDEF DİZİLİM",
-    yourStack: "SENİN DİZİLİMİN",
-    options: "SEÇENEKLER",
-    undo: "GERİ AL",
-    check: "KONTROL ET",
-    finish: "BİTİR",
-    nextStage: "SONRAKİ AŞAMA",
-    gameOver: "OYUN BİTTİ",
-    totalScore: "Toplam Skorun",
-    record: "Rekorun",
-    backToMenu: "ANA MENÜYE DÖN",
-    goBack: "GERİ DÖN",
-    copy: "KOPYALA",
-    or: "VEYA",
-    memoryPrompt: "Dizilimi aklında tut!",
-    actionPrompt: "Şimdi dizmeye başla!",
-    victory: "TEBRİKLER, KAZANDINIZ!",
-    defeat: "MAĞLUP OLDUNUZ, TEKRAR DENE!",
-    draw: "BERABERE!",
-    roomCodeCopied: "Oda kodu kopyalandı!",
-    opponentProgress: "Rakip İlerlemesi",
-    perfectBonus: "Kusursuz seri bonusu!",
-    wrongStack: "Yanlış dizilim!",
-    noChecksLeft: "Kontrol hakkın kalmadı.",
-    stage1: "TEMELLER",
-    stage2: "KARMA",
-    finalMastery: "Final Mastery! +1000",
-    noLives: "Canın bitti! Baştan başlıyorsun.",
-    progress: "Bölüm Seçimi",
-    continue: "DEVAM ET",
-    cancel: "VAZGEÇ",
-    leaveRoom: "ODADAN AYRIL",
-    opponentLeft: "Rakip odadan ayrıldı.",
-    noDataYet: "Henüz veri yok.",
-    chapterCompleted: "BÖLÜM TAMAMLANDI!",
-    nextChapter: "SONRAKİ BÖLÜME GİT"
-  },
-  en: {
-    title: "MEMORY STACKER",
-    brand: "Mind Tower",
-    subtitle: "Ready to push the limits of your memory?",
-    username: "Username",
-    play: "LOGIN",
-
-    welcome: "Welcome",
-    selectMode: "Select Game Mode",
-    singlePlayer: "Single Player",
-    competitive: "Competition Mode",
-    createRoom: "Create Room",
-    joinRoom: "Join Room",
-    roomCode: "Room Code",
-    enterCode: "Enter Code",
-    waitingOpponent: "Waiting for Opponent...",
-    opponentJoined: "Opponent Connected!",
-    ready: "I'M READY",
-    readyShort: "READY",
-    waitingShort: "WAITING",
-    waitingForHost: "Waiting for the host to start the game...",
-    startRace: "START RACE",
-    host: "HOST",
-    guest: "GUEST",
-    score: "Score",
-    stage: "Stage",
-    chapter: "Chapter",
-    control: "Check",
-    targetStack: "TARGET STACK",
-    yourStack: "YOUR STACK",
-    options: "OPTIONS",
-    undo: "UNDO",
-    check: "CHECK",
-    finish: "FINISH",
-    nextStage: "NEXT STAGE",
-    gameOver: "GAME OVER",
-    totalScore: "Total Score",
-    record: "Record",
-    backToMenu: "MAIN MENU",
-    goBack: "GO BACK",
-    copy: "COPY",
-    or: "OR",
-    memoryPrompt: "Memorize it!",
-    actionPrompt: "Stack it!",
-    victory: "CONGRATULATIONS, YOU WON!",
-    defeat: "YOU LOST, TRY AGAIN!",
-    draw: "IT'S A DRAW!",
-    roomCodeCopied: "Room code copied!",
-    opponentProgress: "Opponent Progress",
-    perfectBonus: "Perfect streak bonus!",
-    wrongStack: "Wrong sequence!",
-    noChecksLeft: "No checks left.",
-    stage1: "BASICS",
-    stage2: "MIXED",
-    finalMastery: "Final Mastery! +1000",
-    noLives: "Out of lives! Starting over.",
-    progress: "Chapter Selection",
-    continue: "CONTINUE",
-    cancel: "CANCEL",
-    leaveRoom: "LEAVE ROOM",
-    opponentLeft: "Opponent left the room.",
-    noDataYet: "No data yet.",
-    chapterCompleted: "CHAPTER COMPLETED!",
-    nextChapter: "GO TO NEXT CHAPTER"
-  }
-};
 
 const App: React.FC = () => {
-  const [lang, setLang] = useState<Language>(storageService.getLanguage() ?? 'tr');
+  // const [lang, setLang] = useState<Language>(storageService.getLanguage() ?? 'tr'); // Removed
   const [user, setUser] = useState<UserData | null>(() => {
     const existing = storageService.getUser();
     if (existing) return existing;
@@ -157,7 +26,7 @@ const App: React.FC = () => {
   });
   const [phase, setPhase] = useState<GamePhase>(GamePhase.LOBBY);
 
-  const t = translations[lang];
+
 
   const [currentChapter, setCurrentChapter] = useState<Chapter>(CHAPTERS[0]);
   const [currentLevel, setCurrentLevel] = useState<number>(1);
@@ -186,12 +55,10 @@ const App: React.FC = () => {
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   // persist language choice
-  useEffect(() => {
-    storageService.saveLanguage(lang);
-  }, [lang]);
 
 
-  const getItemLabel = (item: string) => ITEM_TRANSLATIONS[item]?.[lang] || item;
+
+  const getItemLabel = (item: string) => ITEM_TRANSLATIONS[item] || item;
 
   // helper: mark sport items to apply the special (teal-stroked) pill style
   const isSport = (item: string) => SPORTS.includes(item);
@@ -248,16 +115,16 @@ const App: React.FC = () => {
     setValidationResults(null);
     setPhase(GamePhase.MEMORY_PHASE);
     setTimeLeft(config.viewTime);
-    setAiMessage(`${t.chapter} ${chapter.id} - ${t.stage} ${levelNum}: ${t.memoryPrompt}`);
+    setAiMessage(`Bölüm ${chapter.id} - Aşama ${levelNum}: Dizilimi aklında tut!`);
     setShowIntro(showIntroScreen);
-  }, [t]);
+  }, []);
 
 
 
   const handleStartIntro = () => {
     const config = getLevelConfig(currentChapter.id, currentLevel);
     setTimeLeft(config.viewTime);
-    setAiMessage(t.memoryPrompt);
+    setAiMessage("Dizilimi aklında tut!");
     setShowIntro(false);
   };
 
@@ -271,13 +138,13 @@ const App: React.FC = () => {
       if (phase === GamePhase.MEMORY_PHASE) {
         setPhase(GamePhase.ACTION_PHASE);
         setTimeLeft(15);
-        setAiMessage(t.actionPrompt);
+        setAiMessage("Şimdi dizmeye başla!");
       } else if (phase === GamePhase.ACTION_PHASE) {
         handleFinish();
       }
     }
     return () => { if (timerRef.current) clearTimeout(timerRef.current); };
-  }, [timeLeft, phase, t, showIntro]);
+  }, [timeLeft, phase, showIntro]);
 
 
 
@@ -330,7 +197,7 @@ const App: React.FC = () => {
           startLevel(currentChapter, currentLevel, undefined, false);
         }, 1500);
       } else {
-        setAiMessage(t.noLives);
+        setAiMessage("Canın bitti! Baştan başlıyorsun.");
         setTimeout(() => {
           setPhase(GamePhase.GAMEOVER);
         }, 800);
@@ -347,7 +214,7 @@ const App: React.FC = () => {
       if (currentLevel >= maxStages) {
         // Bölüm tamamlandı - Sonraki bölümü aç
         storageService.unlockNextChapter(currentChapter.id);
-        setMatchingTransitionMessage(t.victory);
+        setMatchingTransitionMessage("TEBRİKLER, KAZANDINIZ!");
         setTimeout(() => {
           setIsMatchingGameActive(false);
           setMatchingTransitionMessage("");
@@ -388,7 +255,7 @@ const App: React.FC = () => {
     if (phase !== GamePhase.ACTION_PHASE || userStack.length === 0) return;
     if (checksRemaining <= 0) {
       audioService.playError();
-      setAiMessage(t.noChecksLeft);
+      setAiMessage("Kontrol hakkın kalmadı.");
       setTimeout(() => setAiMessage(''), 1200);
       return;
     }
@@ -505,7 +372,6 @@ const App: React.FC = () => {
         viewTime={config.viewTime}
         actionTime={config.actionTime}
         onComplete={handleMatchingGameComplete}
-        lang={lang}
         stageNo={currentLevel}
         lives={lives}
         chapterId={currentChapter.id}
@@ -523,7 +389,6 @@ const App: React.FC = () => {
       <PathFollowing
         stageNo={currentLevel}
         onComplete={handlePathFollowingComplete}
-        lang={lang}
         lives={lives}
         restartToken={pathRetryToken}
         onBack={handleBackFromPathFollowing}
@@ -622,16 +487,6 @@ const App: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-3">
-
-            <select
-              value={lang}
-              onChange={(e) => setLang(e.target.value as Language)}
-              className="bg-slate-800 text-xs text-slate-200 rounded-full py-1.5 px-3 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/50 cursor-pointer hover:bg-slate-700 transition-colors"
-              aria-label="Language selector"
-            >
-              <option value="tr">🇹🇷 TR</option>
-              <option value="en">🇬🇧 EN</option>
-            </select>
           </div>
         </div>
       )}
@@ -656,13 +511,13 @@ const App: React.FC = () => {
                 <div className="w-1 h-8 bg-gradient-to-b from-blue-400 to-cyan-500 rounded-full"></div>
                 <div>
                   <div className="text-blue-300 text-xs font-bold uppercase tracking-wider opacity-75">Aşama 1</div>
-                  <div className="text-2xl font-bold bg-gradient-to-r from-blue-400 to-cyan-300 bg-clip-text text-transparent uppercase tracking-tight">{t.stage1}</div>
+                  <div className="text-2xl font-bold bg-gradient-to-r from-blue-400 to-cyan-300 bg-clip-text text-transparent uppercase tracking-tight">TEMELLER</div>
                 </div>
               </div>
               <p className="text-slate-400 text-xs mb-6 leading-relaxed">Temel kavramları öğrenin ve hafızanız geliştirin</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-5">
                 {CHAPTERS.slice(0, 4).map(chapter => (
-                  <ChapterCard key={chapter.id} chapter={chapter} user={user} onClick={() => handleChapterSelect(chapter)} lang={lang} t={t} />
+                  <ChapterCard key={chapter.id} chapter={chapter} user={user} onClick={() => handleChapterSelect(chapter)} />
                 ))}
               </div>
             </div>
@@ -671,13 +526,13 @@ const App: React.FC = () => {
                 <div className="w-1 h-8 bg-gradient-to-b from-purple-400 to-pink-500 rounded-full"></div>
                 <div>
                   <div className="text-purple-300 text-xs font-bold uppercase tracking-wider opacity-75">Aşama 2</div>
-                  <div className="text-2xl font-bold bg-gradient-to-r from-purple-400 to-pink-300 bg-clip-text text-transparent uppercase tracking-tight">{t.stage2}</div>
+                  <div className="text-2xl font-bold bg-gradient-to-r from-purple-400 to-pink-300 bg-clip-text text-transparent uppercase tracking-tight">KARMA</div>
                 </div>
               </div>
               <p className="text-slate-400 text-xs mb-6 leading-relaxed">Birden fazla kategoride ustalışın ve zorlukları aşın</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-5">
                 {CHAPTERS.slice(4, 8).map(chapter => (
-                  <ChapterCard key={chapter.id} chapter={chapter} user={user} onClick={() => handleChapterSelect(chapter)} lang={lang} t={t} />
+                  <ChapterCard key={chapter.id} chapter={chapter} user={user} onClick={() => handleChapterSelect(chapter)} />
                 ))}
               </div>
             </div>
@@ -686,13 +541,13 @@ const App: React.FC = () => {
                 <div className="w-1 h-8 bg-gradient-to-b from-emerald-400 to-cyan-500 rounded-full"></div>
                 <div>
                   <div className="text-emerald-300 text-xs font-bold uppercase tracking-wider opacity-75">Aşama 3</div>
-                  <div className="text-2xl font-bold bg-gradient-to-r from-emerald-400 to-cyan-300 bg-clip-text text-transparent uppercase tracking-tight">{lang === 'tr' ? 'EŞLEŞTİRME OYUNU' : 'MATCHING GAME'}</div>
+                  <div className="text-2xl font-bold bg-gradient-to-r from-emerald-400 to-cyan-300 bg-clip-text text-transparent uppercase tracking-tight">EŞLEŞTİRME OYUNU</div>
                 </div>
               </div>
-              <p className="text-slate-400 text-xs mb-6 leading-relaxed">{lang === 'tr' ? 'Kartları eşleştirerek hafızanızı geliştirin' : 'Match cards and enhance your memory'}</p>
+              <p className="text-slate-400 text-xs mb-6 leading-relaxed">Kartları eşleştirerek hafızanızı geliştirin</p>
               <div className="grid grid-cols-1 gap-3 md:gap-5">
                 {CHAPTERS.slice(8, 11).map(chapter => (
-                  <ChapterCard key={chapter.id} chapter={chapter} user={user} onClick={() => handleChapterSelect(chapter)} lang={lang} t={t} />
+                  <ChapterCard key={chapter.id} chapter={chapter} user={user} onClick={() => handleChapterSelect(chapter)} />
                 ))}
               </div>
             </div>
@@ -715,14 +570,14 @@ const App: React.FC = () => {
                   <button
                     onClick={resetToMenu}
                     className="w-12 h-12 flex items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 border border-blue-400/30 text-slate-50 hover:scale-105 active:scale-95 transition-all"
-                    aria-label={t.backToMenu}
+                    aria-label="Ana Menüye Dön"
                   >
                     🏠
                   </button>
                 </div>
 
                 <div className="absolute left-1/2 transform -translate-x-1/2 flex flex-col items-center">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-widest leading-none">{t.stage}</span>
+                  <span className="text-[10px] text-slate-400 uppercase tracking-widest leading-none">Aşama</span>
                   <span className="text-xl font-orbitron font-bold text-blue-400 leading-none">{currentLevel}</span>
                 </div>
 
@@ -738,49 +593,49 @@ const App: React.FC = () => {
                   <div className="w-full flex flex-col items-center gap-6">
                     <div className="w-full stage-section-title">
                       <div>
-                        <div className="stage-stage-label">{lang === 'tr' ? `Aşama ${currentLevel}` : `Stage ${currentLevel}`}</div>
-                        <div className="stage-main-title">{currentChapter.name[lang]}</div>
+                        <div className="stage-stage-label">Aşama {currentLevel}</div>
+                        <div className="stage-main-title">{currentChapter.name}</div>
                       </div>
                     </div>
                     <div className="stage-panel max-w-md w-full text-center">
-                      <h2 className="text-xl font-bold text-white mb-3">{lang === 'tr' ? 'Nasıl Oynanır?' : 'How to Play?'}</h2>
+                      <h2 className="text-xl font-bold text-white mb-3">Nasıl Oynanır?</h2>
                       <ul className="text-slate-300 space-y-2 text-sm">
-                      <li>✓ {lang === 'tr' ? 'Dizilimi 7 sn içinde aklında tut' : 'Memorize the sequence in 7 seconds'}</li>
-                        <li>✓ {lang === 'tr' ? 'Seçeneklerden aynı sırayla diz' : 'Stack the same order from options'}</li>
-                        <li>✓ {lang === 'tr' ? 'Kontrol et ve doğruysa bitir' : 'Check and finish when correct'}</li>
-                        <li>✓ {lang === 'tr' ? 'Yanlış dizilim can harcar' : 'Wrong sequence costs a life'}</li>
-                        <li>✓ {lang === 'tr' ? 'Toplam 3 hakkınız var' : 'You have 3 lives in total'}</li>
-                        <li>✓ {lang === 'tr' ? 'Oyun 10 aşamadan oluşur' : 'The game has 10 stages'}</li>
-                        <li>✓ {lang === 'tr' ? 'Dizilim aşağıdan yukarıya doğru yapılır' : 'Stacking is done from bottom to top'}</li>
+                        <li>✓ Dizilimi 7 sn içinde aklında tut</li>
+                        <li>✓ Seçeneklerden aynı sırayla diz</li>
+                        <li>✓ Kontrol et ve doğruysa bitir</li>
+                        <li>✓ Yanlış dizilim can harcar</li>
+                        <li>✓ Toplam 3 hakkınız var</li>
+                        <li>✓ Oyun 10 aşamadan oluşur</li>
+                        <li>✓ Dizilim aşağıdan yukarıya doğru yapılır</li>
                       </ul>
                     </div>
                     <button
                       onClick={handleStartIntro}
                       className="px-10 sm:px-12 py-4 bg-gradient-to-r from-green-600 to-green-500 hover:from-green-500 hover:to-green-400 text-white font-bold rounded-lg transition-all transform hover:scale-105 active:scale-95 shadow-lg"
                     >
-                      🎮 {lang === 'tr' ? 'OYNA' : 'PLAY'}
+                      🎮 OYNA
                     </button>
                   </div>
                 ) : (
-                <>
-                  {phase === GamePhase.MEMORY_PHASE && (
-                    <div className="px-4 py-2 rounded-full bg-slate-900/70 border border-cyan-400/40 text-cyan-200 font-bold text-sm">
-                      ⏱️ {lang === 'tr' ? `Gösterim geri sayım: ${timeLeft}s` : `Display countdown: ${timeLeft}s`}
+                  <>
+                    {phase === GamePhase.MEMORY_PHASE && (
+                      <div className="px-4 py-2 rounded-full bg-slate-900/70 border border-cyan-400/40 text-cyan-200 font-bold text-sm">
+                        ⏱️ Gösterim geri sayım: {timeLeft}s
+                      </div>
+                    )}
+                    {phase === GamePhase.ACTION_PHASE && (
+                      <div className="px-4 py-2 rounded-full bg-slate-900/70 border border-amber-400/40 text-amber-200 font-bold text-sm">
+                        ⏱️ Seçim geri sayım: {timeLeft}s
+                      </div>
+                    )}
+                    <div className="glass px-6 py-3 rounded-2xl border-l-4 border-blue-500 max-w-lg text-center shadow-xl">
+                      <p className="text-base sm:text-lg font-bold italic text-slate-100">{aiMessage || (phase === GamePhase.MEMORY_PHASE ? "Dizilimi aklında tut!" : "Şimdi dizmeye başla!")}</p>
                     </div>
-                  )}
-                  {phase === GamePhase.ACTION_PHASE && (
-                    <div className="px-4 py-2 rounded-full bg-slate-900/70 border border-amber-400/40 text-amber-200 font-bold text-sm">
-                      ⏱️ {lang === 'tr' ? `Seçim geri sayım: ${timeLeft}s` : `Selection countdown: ${timeLeft}s`}
-                    </div>
-                  )}
-                  <div className="glass px-6 py-3 rounded-2xl border-l-4 border-blue-500 max-w-lg text-center shadow-xl">
-                    <p className="text-base sm:text-lg font-bold italic text-slate-100">{aiMessage || (phase === GamePhase.MEMORY_PHASE ? t.memoryPrompt : t.actionPrompt)}</p>
-                  </div>
 
                     <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-center md:items-start justify-center w-full min-h-0 md:min-h-[450px]">
                       {(phase === GamePhase.MEMORY_PHASE || phase === GamePhase.SUCCESS) && (
                         <div className="flex flex-col items-center gap-2 w-full max-w-[220px] md:w-48 animate-drop">
-                          <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{t.targetStack}</h3>
+                          <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">HEDEF DİZİLİM</h3>
                           <div className="flex flex-col-reverse w-full min-h-[220px] md:min-h-[350px] bg-slate-800/50 rounded-2xl p-3 md:p-4 border-2 border-dashed border-slate-700">
                             {targetStack.map((item, idx) => (
                               <div key={idx} className={`${cubeBaseStyle} ${isNumber(item) && currentChapter.id === 2 ? 'number-cube--dark' : ''} ${COLOR_MAP[item]} ${cubeTextStyle}`}>{getItemLabel(item)}</div>
@@ -791,7 +646,7 @@ const App: React.FC = () => {
 
                       {(phase === GamePhase.ACTION_PHASE || phase === GamePhase.SUCCESS) && (
                         <div className="flex flex-col items-center gap-2 w-full max-w-[16rem] md:w-64 animate-drop">
-                          <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">{t.yourStack}</h3>
+                          <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">SENİN DİZİLİMİN</h3>
                           <div className="flex flex-col-reverse w-full min-h-[220px] md:min-h-[400px] bg-gradient-to-br from-purple-900/30 via-blue-900/30 to-cyan-900/30 rounded-3xl p-3 md:p-6 border-4 border-purple-500/30 shadow-[0_0_50px_rgba(168,85,247,0.2)] relative backdrop-blur-xl">
                             {userStack.map((item, idx) => {
                               const isValidated = !!validationResults && typeof validationResults[idx] === 'boolean';
@@ -824,7 +679,7 @@ const App: React.FC = () => {
 
                       {phase === GamePhase.ACTION_PHASE && (
                         <div className="flex flex-col gap-4 w-full max-w-sm animate-drop">
-                          <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest text-center md:text-left">{t.options}</h3>
+                          <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest text-center md:text-left">SEÇENEKLER</h3>
                           <div className="flex flex-col gap-4">
                             {currentChapter.isMixed && currentChapter.categories ? (
                               <div className="flex flex-col gap-4">
@@ -860,7 +715,7 @@ const App: React.FC = () => {
                               </div>
                             )}
                             <div className="space-y-3">
-                              <button onClick={() => { setUserStack(prev => prev.slice(0, -1)); setValidationResults(null); }} className="w-full py-3 rounded-xl font-bold bg-gradient-to-r from-slate-700 to-slate-600 hover:from-slate-600 hover:to-slate-500 text-white border-2 border-slate-500/30 shadow-lg hover:shadow-xl transition-all hover:scale-105 active:scale-95 text-xs uppercase tracking-widest">{t.undo}</button>
+                              <button onClick={() => { setUserStack(prev => prev.slice(0, -1)); setValidationResults(null); }} className="w-full py-3 rounded-xl font-bold bg-gradient-to-r from-slate-700 to-slate-600 hover:from-slate-600 hover:to-slate-500 text-white border-2 border-slate-500/30 shadow-lg hover:shadow-xl transition-all hover:scale-105 active:scale-95 text-xs uppercase tracking-widest">GERİ AL</button>
 
                               <div className="flex gap-3">
                                 <div className="flex-1">
@@ -870,15 +725,15 @@ const App: React.FC = () => {
                                     className={`w-full py-4 px-3 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 disabled:opacity-40 disabled:cursor-not-allowed rounded-2xl font-extrabold text-base shadow-[0_8px_24px_rgba(6,182,212,0.4)] hover:shadow-[0_12px_32px_rgba(6,182,212,0.6)] border-2 border-cyan-300/30 transition-all active:scale-95 focus:ring-4 focus:ring-cyan-300/50`}
                                     aria-live="polite"
                                     aria-pressed="false"
-                                    title={`${t.check} — ${checksRemaining}/${CHECK_LIMIT_PER_CHAPTER}`}
+                                    title={`KONTROL ET — ${checksRemaining}/${CHECK_LIMIT_PER_CHAPTER}`}
                                   >
-                                    {t.check}
+                                    KONTROL ET
                                     <span className="ml-3 inline-block bg-cyan-900/50 text-xs font-mono px-2 py-1 rounded-xl text-white border border-cyan-400/30">{checksRemaining}/{CHECK_LIMIT_PER_CHAPTER}</span>
                                   </button>
                                 </div>
 
                                 <div className="flex-1">
-                                  <button onClick={handleFinish} disabled={userStack.length === 0} className="w-full py-4 bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 disabled:opacity-40 disabled:cursor-not-allowed rounded-2xl font-bold text-lg shadow-[0_8px_24px_rgba(16,185,129,0.4)] hover:shadow-[0_12px_32px_rgba(16,185,129,0.6)] border-2 border-emerald-300/30 transition-all active:scale-95">{t.finish}</button>
+                                  <button onClick={handleFinish} disabled={userStack.length === 0} className="w-full py-4 bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 disabled:opacity-40 disabled:cursor-not-allowed rounded-2xl font-bold text-lg shadow-[0_8px_24px_rgba(16,185,129,0.4)] hover:shadow-[0_12px_32px_rgba(16,185,129,0.6)] border-2 border-emerald-300/30 transition-all active:scale-95">BİTİR</button>
                                 </div>
                               </div>
                             </div>
@@ -889,7 +744,7 @@ const App: React.FC = () => {
 
                     {phase === GamePhase.SUCCESS && (
                       <div className="mt-8 animate-drop">
-                        <button onClick={() => startLevel(currentChapter, currentLevel, undefined, false)} className="px-9 sm:px-12 py-4 sm:py-5 bg-blue-600 hover:bg-blue-500 rounded-2xl font-bold text-lg sm:text-2xl animate-bounce shadow-xl border-b-4 border-blue-800">{t.nextStage} →</button>
+                        <button onClick={() => startLevel(currentChapter, currentLevel, undefined, false)} className="px-9 sm:px-12 py-4 sm:py-5 bg-blue-600 hover:bg-blue-500 rounded-2xl font-bold text-lg sm:text-2xl animate-bounce shadow-xl border-b-4 border-blue-800">SONRAKİ AŞAMA →</button>
                       </div>
                     )}
                   </>
@@ -904,12 +759,12 @@ const App: React.FC = () => {
             <div className="space-y-8">
               <div className="text-6xl sm:text-8xl mb-4">🎉</div>
               <h2 className="text-3xl sm:text-5xl font-orbitron font-bold tracking-tighter text-emerald-400">
-                {t.chapterCompleted}
+                BÖLÜM TAMAMLANDI!
               </h2>
 
               <div className="bg-emerald-500/10 p-6 rounded-2xl border border-emerald-500/20">
-                <p className="text-slate-300 text-lg font-bold">{currentChapter.name[lang]}</p>
-                <p className="text-slate-500 text-sm mt-2">{t.chapter} {currentChapter.id}</p>
+                <p className="text-slate-300 text-lg font-bold">{currentChapter.name}</p>
+                <p className="text-slate-500 text-sm mt-2">Bölüm {currentChapter.id}</p>
               </div>
 
               <button
@@ -922,7 +777,7 @@ const App: React.FC = () => {
                 }}
                 className="w-full bg-emerald-600 hover:bg-emerald-500 p-4 sm:p-5 rounded-2xl font-bold text-base sm:text-xl shadow-lg border-b-4 border-emerald-800 hover:scale-105 active:scale-95 transition-transform"
               >
-                {t.nextChapter} →
+                SONRAKİ BÖLÜME GİT →
               </button>
             </div>
           </div>
@@ -932,12 +787,12 @@ const App: React.FC = () => {
 
         {phase === GamePhase.GAMEOVER && (
           <div className="glass p-6 sm:p-12 rounded-3xl text-center max-w-md w-full border-t-4 border-red-500 shadow-2xl animate-drop">
-            <h2 className="text-3xl sm:text-5xl font-orbitron font-bold text-red-500 mb-4 tracking-tighter">{t.gameOver}</h2>
+            <h2 className="text-3xl sm:text-5xl font-orbitron font-bold text-red-500 mb-4 tracking-tighter">OYUN BİTTİ</h2>
             <div className="space-y-3">
               <button onClick={handleReplayFromStart} className="w-full bg-emerald-600 hover:bg-emerald-500 p-4 sm:p-5 rounded-2xl font-bold text-base sm:text-xl shadow-lg border-b-4 border-emerald-800 hover:scale-105 active:scale-95 transition-transform">
-                {lang === 'tr' ? 'TEKRAR OYNA' : 'PLAY AGAIN'}
+                TEKRAR OYNA
               </button>
-              <button onClick={resetToMenu} className="w-full bg-blue-600 hover:bg-blue-500 p-4 sm:p-5 rounded-2xl font-bold text-base sm:text-xl shadow-lg border-b-4 border-blue-800 hover:scale-105 active:scale-95 transition-transform">{t.backToMenu}</button>
+              <button onClick={resetToMenu} className="w-full bg-blue-600 hover:bg-blue-500 p-4 sm:p-5 rounded-2xl font-bold text-base sm:text-xl shadow-lg border-b-4 border-blue-800 hover:scale-105 active:scale-95 transition-transform">ANA MENÜYE DÖN</button>
             </div>
           </div>
         )}
@@ -1268,7 +1123,7 @@ const App: React.FC = () => {
 };
 
 // Chapter Card
-const ChapterCard = ({ chapter, user, onClick, lang, t }: any) => {
+const ChapterCard = ({ chapter, user, onClick }: any) => {
   // Tüm bölümler kilit açık
   const isUnlocked = true;
   const chapterColors = [
@@ -1295,8 +1150,8 @@ const ChapterCard = ({ chapter, user, onClick, lang, t }: any) => {
         />
       )}
       <div className="text-left relative z-20">
-        <div className={`text-[10px] font-bold ${colors.text} uppercase tracking-wider mb-2 opacity-90`}>{t.chapter} {chapter.id}</div>
-        <div className="text-sm font-bold text-white leading-tight line-clamp-2">{chapter.name[lang]}</div>
+        <div className={`text-[10px] font-bold ${colors.text} uppercase tracking-wider mb-2 opacity-90`}>Bölüm {chapter.id}</div>
+        <div className="text-sm font-bold text-white leading-tight line-clamp-2">{chapter.name}</div>
       </div>
     </button>
   );

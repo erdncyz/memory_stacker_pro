@@ -1,8 +1,7 @@
-import { UserData, Language } from '../types';
+import { UserData } from '../types';
 
 const STORAGE_KEYS = {
-  USER: 'memory_stacker_user',
-  LANG: 'memory_stacker_lang'
+  USER: 'memory_stacker_user'
 };
 
 export const storageService = {
@@ -48,15 +47,6 @@ export const storageService = {
     }
   },
 
-  // Language persistence
-  saveLanguage(lang: Language) {
-    localStorage.setItem(STORAGE_KEYS.LANG, lang);
-  },
-
-  getLanguage(): Language | null {
-    const v = localStorage.getItem(STORAGE_KEYS.LANG);
-    return (v === 'tr' || v === 'en') ? (v as Language) : null;
-  }
 };
 
 

@@ -21,62 +21,62 @@ export const FIND_ITEMS = [
 
 export const CHAPTERS: Chapter[] = [
   // 1. ETAP
-  { id: 1, name: { tr: "Renkler", en: "Colors" }, items: COLORS },
-  { id: 2, name: { tr: "Görsel Bulma", en: "Find the Images" }, items: FIND_ITEMS, isMatching: true },
-  { id: 3, name: { tr: "Ülkeler", en: "Countries" }, items: COUNTRIES },
-  { id: 4, name: { tr: "Sporlar", en: "Sports" }, items: SPORTS },
+  { id: 1, name: "Renkler", items: COLORS },
+  { id: 2, name: "Görsel Bulma", items: FIND_ITEMS, isMatching: true },
+  { id: 3, name: "Ülkeler", items: COUNTRIES },
+  { id: 4, name: "Sporlar", items: SPORTS },
   // 2. ETAP (Karma)
-  { 
-    id: 5, 
-    name: { tr: "Renk + Sayı", en: "Color + Num" }, 
+  {
+    id: 5,
+    name: "Renk + Sayı",
     items: [...COLORS, ...NUMBERS],
     isMixed: true,
     categories: [COLORS, NUMBERS]
   },
-  { 
-    id: 6, 
-    name: { tr: "Ülke + Spor", en: "Country + Sport" }, 
+  {
+    id: 6,
+    name: "Ülke + Spor",
     items: [...COUNTRIES, ...SPORTS],
     isMixed: true,
     categories: [COUNTRIES, SPORTS]
   },
-  { 
-    id: 7, 
-    name: { tr: "Ülke + Renk", en: "Country + Color" }, 
+  {
+    id: 7,
+    name: "Ülke + Renk",
     items: [...COUNTRIES, ...COLORS],
     isMixed: true,
     categories: [COUNTRIES, COLORS]
   },
-  { 
-    id: 8, 
-    name: { tr: "Sayı + Spor", en: "Num + Sport" }, 
+  {
+    id: 8,
+    name: "Sayı + Spor",
     items: [...NUMBERS, ...SPORTS],
     isMixed: true,
     categories: [NUMBERS, SPORTS]
   },
   // 3. ETAP (Eşleştirme)
-  { id: 9, name: { tr: "Eşleştirme Oyunu", en: "Matching Game" }, items: MATCHING_ITEMS, isMatching: true },
+  { id: 9, name: "Eşleştirme Oyunu", items: MATCHING_ITEMS, isMatching: true },
   // 3. ETAP Bölüm 2 (Yol İzini Sür)
-  { id: 10, name: { tr: "Yolun İzini Sür", en: "Follow the Path" }, items: [], isPathFollowing: true },
+  { id: 10, name: "Yolun İzini Sür", items: [], isPathFollowing: true },
 ];
 
-export const ITEM_TRANSLATIONS: Record<string, { tr: string, en: string }> = {
-  "Mavi": { tr: "Mavi", en: "Blue" },
-  "Yeşil": { tr: "Yeşil", en: "Green" },
-  "Mor": { tr: "Mor", en: "Purple" },
-  "Kırmızı": { tr: "Kırmızı", en: "Red" },
-  "Siyah": { tr: "Siyah", en: "Black" },
-  "İngiltere": { tr: "🇬🇧 İngiltere", en: "🇬🇧 England" },
-  "Mısır": { tr: "🇪🇬 Mısır", en: "🇪🇬 Egypt" },
-  "Rusya": { tr: "🇷🇺 Rusya", en: "🇷🇺 Russia" },
-  "Çin": { tr: "🇨🇳 Çin", en: "🇨🇳 China" },
-  "Türkiye": { tr: "🇹🇷 Türkiye", en: "🇹🇷 Turkey" },
-  "Almanya": { tr: "🇩🇪 Almanya", en: "🇩🇪 Germany" },
-  "Futbol": { tr: "⚽ Futbol", en: "⚽ Football" },
-  "Basketbol": { tr: "🏀 Basketbol", en: "🏀 Basketball" },
-  "Tenis": { tr: "🎾 Tenis", en: "🎾 Tennis" },
-  "Yüzme": { tr: "🏊 Yüzme", en: "🏊 Swimming" },
-  "Voleybol": { tr: "🏐 Voleybol", en: "🏐 Volleyball" }
+export const ITEM_TRANSLATIONS: Record<string, string> = {
+  "Mavi": "Mavi",
+  "Yeşil": "Yeşil",
+  "Mor": "Mor",
+  "Kırmızı": "Kırmızı",
+  "Siyah": "Siyah",
+  "İngiltere": "🇬🇧 İngiltere",
+  "Mısır": "🇪🇬 Mısır",
+  "Rusya": "🇷🇺 Rusya",
+  "Çin": "🇨🇳 Çin",
+  "Türkiye": "🇹🇷 Türkiye",
+  "Almanya": "🇩🇪 Almanya",
+  "Futbol": "⚽ Futbol",
+  "Basketbol": "🏀 Basketbol",
+  "Tenis": "🎾 Tenis",
+  "Yüzme": "🏊 Yüzme",
+  "Voleybol": "🏐 Voleybol"
 };
 
 export const COLOR_MAP: Record<string, string> = {
@@ -122,7 +122,7 @@ export const getLevelConfig = (chapterId: number, stageNo: number): LevelConfig 
     const pairCount = 3 + (stageNo - 1); // 1. aşama 3 çift (6 kart), 2. aşama 4 çift (8 kart) ... 10. aşama 12 çift (24 kart)
     return { chapterId, stageNo, viewTime: 7, actionTime: 20 + stageNo * 1.5, layerCount: pairCount };
   }
-  
+
   // 2. ETAP (ID 5-8)
   if (chapterId >= 5) {
     const layerCount = Math.min(10, 6 + Math.floor((stageNo - 1))); // 1. aşama 6, 5. aşama 10

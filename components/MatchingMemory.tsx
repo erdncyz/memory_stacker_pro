@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Language } from '../types';
 
 interface EmojiItem {
   emoji: string;
@@ -11,7 +10,6 @@ export interface MatchingMemoryProps {
   viewTime: number;
   actionTime: number;
   onComplete: (success: boolean, resetToStage1?: boolean) => void;
-  lang: Language;
   stageNo: number;
   lives?: number;
   chapterId?: number;
@@ -33,7 +31,6 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
   viewTime,
   actionTime,
   onComplete,
-  lang,
   stageNo,
   lives = 3,
   chapterId,
@@ -42,31 +39,31 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
   onBack,
   onHome
 }) => {
-  const findLabels: Record<string, { tr: string; en: string }> = {
-    "🐶": { tr: "Köpek", en: "Dog" },
-    "🐱": { tr: "Kedi", en: "Cat" },
-    "🦁": { tr: "Aslan", en: "Lion" },
-    "🐼": { tr: "Panda", en: "Panda" },
-    "🦊": { tr: "Tilki", en: "Fox" },
-    "🐨": { tr: "Koala", en: "Koala" },
-    "0️⃣": { tr: "Sıfır", en: "Zero" },
-    "1️⃣": { tr: "Bir", en: "One" },
-    "2️⃣": { tr: "İki", en: "Two" },
-    "3️⃣": { tr: "Üç", en: "Three" },
-    "💻": { tr: "Laptop", en: "Laptop" },
-    "📱": { tr: "Telefon", en: "Phone" },
-    "⌚️": { tr: "Akıllı Saat", en: "Smart Watch" },
-    "🎧": { tr: "Kulaklık", en: "Headphones" },
-    "🚗": { tr: "Araba", en: "Car" },
-    "🚙": { tr: "SUV", en: "SUV" },
-    "🚕": { tr: "Taksi", en: "Taxi" },
-    "🏎️": { tr: "Yarış Arabası", en: "Race Car" },
-    "🚲": { tr: "Bisiklet", en: "Bicycle" },
-    "🛴": { tr: "Scooter", en: "Scooter" },
-    "🚀": { tr: "Roket", en: "Rocket" },
-    "🚁": { tr: "Helikopter", en: "Helicopter" }
+  const findLabels: Record<string, string> = {
+    "🐶": "Köpek",
+    "🐱": "Kedi",
+    "🦁": "Aslan",
+    "🐼": "Panda",
+    "🦊": "Tilki",
+    "🐨": "Koala",
+    "0️⃣": "Sıfır",
+    "1️⃣": "Bir",
+    "2️⃣": "İki",
+    "3️⃣": "Üç",
+    "💻": "Laptop",
+    "📱": "Telefon",
+    "⌚️": "Akıllı Saat",
+    "🎧": "Kulaklık",
+    "🚗": "Araba",
+    "🚙": "SUV",
+    "🚕": "Taksi",
+    "🏎️": "Yarış Arabası",
+    "🚲": "Bisiklet",
+    "🛴": "Scooter",
+    "🚀": "Roket",
+    "🚁": "Helikopter"
   };
-  const getFindLabel = (emoji: string) => findLabels[emoji]?.[lang] || (lang === 'tr' ? 'Görsel' : 'Image');
+  const getFindLabel = (emoji: string) => findLabels[emoji] || 'Görsel';
   const [cards, setCards] = useState<Card[]>([]);
   const [phase, setPhase] = useState<'show' | 'play'>('show');
   const [timeLeft, setTimeLeft] = useState<number>(viewTime);
@@ -395,21 +392,21 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
             <button
               onClick={onHome}
               className="w-12 h-12 flex items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 border border-blue-400/30 text-slate-50 hover:scale-105 active:scale-95 transition-all"
-              aria-label={lang === 'tr' ? 'Ana Sayfa' : 'Home'}
+              aria-label="Ana Sayfa"
             >
               🏠
             </button>
             <button
               onClick={onBack}
               className="w-12 h-12 flex items-center justify-center rounded-xl bg-gradient-to-br from-purple-600 to-purple-700 border border-purple-400/30 text-white hover:scale-105 active:scale-95 transition-all font-bold text-2xl"
-              aria-label={lang === 'tr' ? 'Geri' : 'Back'}
+              aria-label="Geri"
             >
               ←
             </button>
           </div>
 
           <div className="absolute left-1/2 transform -translate-x-1/2 flex flex-col items-center">
-            <span className="text-[10px] text-slate-400 uppercase tracking-widest leading-none">{lang === 'tr' ? 'Aşama' : 'Stage'}</span>
+            <span className="text-[10px] text-slate-400 uppercase tracking-widest leading-none">Aşama</span>
             <span className="text-xl font-orbitron font-bold text-cyan-300 leading-none">{stageNo}</span>
           </div>
 
@@ -421,108 +418,106 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
         </div>
 
         <div className="stage-content">
-        <div className="stage-section-title">
-          <div>
-            <div className="stage-stage-label">{lang === 'tr' ? `Aşama ${stageNo}` : `Stage ${stageNo}`}</div>
-            <div className="stage-main-title">{lang === 'tr' ? 'Eşleştirme Oyunu' : 'Matching Game'}</div>
-          </div>
-        </div>
-
-        {showIntro && (
-          <div className="flex flex-col items-center gap-4">
-
-            <div className="stage-panel max-w-md mx-auto w-full">
-              <h2 className="text-xl font-bold text-white mb-3">{lang === 'tr' ? 'Nasıl Oynanır?' : 'How to Play?'}</h2>
-              <ul className="text-slate-300 space-y-2 text-sm">
-                <li>✓ {lang === 'tr' ? 'Kartlar kısa süre açık kalır' : 'Cards are shown briefly'}</li>
-                <li>✓ {lang === 'tr' ? 'Aynı görselleri eşleştir' : 'Match the same images'}</li>
-                <li>✓ {lang === 'tr' ? 'Yanlış eşleştirme hakkını azaltır' : 'Wrong matches reduce attempts'}</li>
-                <li>✓ {lang === 'tr' ? 'Toplam 3 hakkınız var' : 'You have 3 lives in total'}</li>
-                <li>✓ {lang === 'tr' ? 'Oyun 10 aşamadan oluşur' : 'The game has 10 stages'}</li>
-              </ul>
+          <div className="stage-section-title">
+            <div>
+              <div className="stage-stage-label">Aşama {stageNo}</div>
+              <div className="stage-main-title">Eşleştirme Oyunu</div>
             </div>
-            <button
-              onClick={handleStart}
-              className="px-12 py-4 bg-gradient-to-r from-green-600 to-green-500 hover:from-green-500 hover:to-green-400 text-white font-bold rounded-lg transition-all transform hover:scale-105 active:scale-95 shadow-lg"
-            >
-              🎮 {lang === 'tr' ? 'OYNA' : 'PLAY'}
-            </button>
           </div>
-        )}
 
-        {!showIntro && (
-          <>
-            {/* Message */}
-            {(transitionMessage || message) && (
-              <div className={`text-center mb-4 text-lg font-bold ${transitionMessage ? 'text-emerald-400' : message.startsWith('✓') ? 'text-emerald-400' : 'text-red-400'}`}>
-                {transitionMessage || message}
+          {showIntro && (
+            <div className="flex flex-col items-center gap-4">
+
+              <div className="stage-panel max-w-md mx-auto w-full">
+                <h2 className="text-xl font-bold text-white mb-3">Nasıl Oynanır?</h2>
+                <ul className="text-slate-300 space-y-2 text-sm">
+                  <li>✓ Kartlar kısa süre açık kalır</li>
+                  <li>✓ Aynı görselleri eşleştir</li>
+                  <li>✓ Yanlış eşleştirme hakkını azaltır</li>
+                  <li>✓ Toplam 3 hakkınız var</li>
+                  <li>✓ Oyun 10 aşamadan oluşur</li>
+                </ul>
               </div>
-            )}
-
-            {/* Phase indicator */}
-            {phase === 'show' && (
-              <div className="text-center mb-6 text-yellow-300 font-bold text-lg">
-                {lang === 'tr' ? `Görselleri aklında tutun! (${timeLeft}s)` : `Remember the images! (${timeLeft}s)`}
-              </div>
-            )}
-
-            {phase === 'play' && isFindMode && targetItems.length > 0 && (
-              <div className="text-center mb-5">
-                <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-900/80 border border-cyan-400/40 text-cyan-300 text-sm font-semibold">
-                  🤖 {lang === 'tr' ? 'AI Görevi: Bulman gereken görseller' : 'AI Task: Find these images'}
-                </div>
-                <div className="mt-4 flex flex-wrap justify-center gap-3">
-                  {targetItems.map(item => (
-                    <div
-                      key={item.id}
-                      className="flex flex-col items-center justify-center px-4 py-3 rounded-3xl bg-gradient-to-br from-amber-300 via-pink-300 to-sky-300 border-2 border-white/70 shadow-2xl shadow-rose-400/40 ring-2 ring-white/60 backdrop-blur-sm transition-transform duration-200 hover:scale-105"
-                    >
-                      <span className="text-5xl md:text-6xl drop-shadow-[0_6px_12px_rgba(0,0,0,0.25)]">{item.emoji}</span>
-                      <span className="mt-2 px-3 py-1 rounded-full bg-white/90 text-[11px] md:text-xs font-extrabold text-slate-700 tracking-wide shadow">
-                        {getFindLabel(item.emoji)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-                <div className="mt-2 text-xs text-slate-300">
-                  {lang === 'tr'
-                    ? `Bulundu: ${foundTargets.length}/${targetItems.length}`
-                    : `Found: ${foundTargets.length}/${targetItems.length}`}
-                </div>
-              </div>
-            )}
-
-            {/* Cards Grid */}
-            <div
-              className="grid mb-6"
-              style={{
-                gridTemplateColumns: `repeat(${gridCols}, ${cardSize}px)`,
-                gap: `${gridGapPx}px`,
-                maxWidth: '100%',
-                justifyContent: 'center',
-                justifyItems: 'center'
-              }}
-            >
-              {cards.map((card, idx) => (
-                <button
-                  key={card.id}
-                  onClick={() => handleCardClick(card.id)}
-                  disabled={phase === 'show' || card.isMatched || isProcessing}
-                  style={{ width: `${cardSize}px`, height: `${cardSize}px`, fontSize: `${cardFontSize}px` }}
-                  className={`rounded-2xl font-bold transition-all duration-300 transform hover:scale-110 disabled:cursor-not-allowed flex items-center justify-center border-4 ${card.isMatched
-                    ? 'bg-gradient-to-br from-emerald-400 via-green-500 to-teal-600 border-emerald-300 text-white opacity-80 scale-95 shadow-[0_8px_32px_rgba(16,185,129,0.5)] animate-pulse'
-                    : card.isRevealed
-                      ? 'bg-gradient-to-br from-pink-400 via-purple-400 to-indigo-500 border-pink-300 text-white shadow-[0_8px_32px_rgba(236,72,153,0.6)] scale-105'
-                      : 'bg-gradient-to-br from-blue-400 via-cyan-400 to-teal-400 border-blue-300 text-white hover:from-blue-500 hover:via-cyan-500 hover:to-teal-500 shadow-[0_8px_24px_rgba(56,189,248,0.5)] hover:shadow-[0_12px_36px_rgba(56,189,248,0.7)]'
-                    }`}
-                >
-                  {card.isRevealed || card.isMatched ? card.item.emoji : '?'}
-                </button>
-              ))}
+              <button
+                onClick={handleStart}
+                className="px-12 py-4 bg-gradient-to-r from-green-600 to-green-500 hover:from-green-500 hover:to-green-400 text-white font-bold rounded-lg transition-all transform hover:scale-105 active:scale-95 shadow-lg"
+              >
+                🎮 OYNA
+              </button>
             </div>
+          )}
 
-          </>
-        )}
+          {!showIntro && (
+            <>
+              {/* Message */}
+              {(transitionMessage || message) && (
+                <div className={`text-center mb-4 text-lg font-bold ${transitionMessage ? 'text-emerald-400' : message.startsWith('✓') ? 'text-emerald-400' : 'text-red-400'}`}>
+                  {transitionMessage || message}
+                </div>
+              )}
+
+              {/* Phase indicator */}
+              {phase === 'show' && (
+                <div className="text-center mb-6 text-yellow-300 font-bold text-lg">
+                  Görselleri aklında tutun! ({timeLeft}s)
+                </div>
+              )}
+
+              {phase === 'play' && isFindMode && targetItems.length > 0 && (
+                <div className="text-center mb-5">
+                  <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-900/80 border border-cyan-400/40 text-cyan-300 text-sm font-semibold">
+                    🤖 AI Görevi: Bulman gereken görseller
+                  </div>
+                  <div className="mt-4 flex flex-wrap justify-center gap-3">
+                    {targetItems.map(item => (
+                      <div
+                        key={item.id}
+                        className="flex flex-col items-center justify-center px-4 py-3 rounded-3xl bg-gradient-to-br from-amber-300 via-pink-300 to-sky-300 border-2 border-white/70 shadow-2xl shadow-rose-400/40 ring-2 ring-white/60 backdrop-blur-sm transition-transform duration-200 hover:scale-105"
+                      >
+                        <span className="text-5xl md:text-6xl drop-shadow-[0_6px_12px_rgba(0,0,0,0.25)]">{item.emoji}</span>
+                        <span className="mt-2 px-3 py-1 rounded-full bg-white/90 text-[11px] md:text-xs font-extrabold text-slate-700 tracking-wide shadow">
+                          {getFindLabel(item.emoji)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-2 text-xs text-slate-300">
+                    Bulundu: {foundTargets.length}/{targetItems.length}
+                  </div>
+                </div>
+              )}
+
+              {/* Cards Grid */}
+              <div
+                className="grid mb-6"
+                style={{
+                  gridTemplateColumns: `repeat(${gridCols}, ${cardSize}px)`,
+                  gap: `${gridGapPx}px`,
+                  maxWidth: '100%',
+                  justifyContent: 'center',
+                  justifyItems: 'center'
+                }}
+              >
+                {cards.map((card, idx) => (
+                  <button
+                    key={card.id}
+                    onClick={() => handleCardClick(card.id)}
+                    disabled={phase === 'show' || card.isMatched || isProcessing}
+                    style={{ width: `${cardSize}px`, height: `${cardSize}px`, fontSize: `${cardFontSize}px` }}
+                    className={`rounded-2xl font-bold transition-all duration-300 transform hover:scale-110 disabled:cursor-not-allowed flex items-center justify-center border-4 ${card.isMatched
+                      ? 'bg-gradient-to-br from-emerald-400 via-green-500 to-teal-600 border-emerald-300 text-white opacity-80 scale-95 shadow-[0_8px_32px_rgba(16,185,129,0.5)] animate-pulse'
+                      : card.isRevealed
+                        ? 'bg-gradient-to-br from-pink-400 via-purple-400 to-indigo-500 border-pink-300 text-white shadow-[0_8px_32px_rgba(236,72,153,0.6)] scale-105'
+                        : 'bg-gradient-to-br from-blue-400 via-cyan-400 to-teal-400 border-blue-300 text-white hover:from-blue-500 hover:via-cyan-500 hover:to-teal-500 shadow-[0_8px_24px_rgba(56,189,248,0.5)] hover:shadow-[0_12px_36px_rgba(56,189,248,0.7)]'
+                      }`}
+                  >
+                    {card.isRevealed || card.isMatched ? card.item.emoji : '?'}
+                  </button>
+                ))}
+              </div>
+
+            </>
+          )}
 
         </div>
       </div>
@@ -534,7 +529,7 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
             onClick={handleNextPhase}
             className="px-10 sm:px-16 py-4 sm:py-6 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white text-lg sm:text-2xl font-bold rounded-2xl transition-all transform hover:scale-105 active:scale-95 shadow-2xl shadow-emerald-500/50 animate-pulse"
           >
-            {lang === 'tr' ? '🎯 BİTİR' : '🎯 FINISH'}
+            🎯 BİTİR
           </button>
         </div>
       )}
