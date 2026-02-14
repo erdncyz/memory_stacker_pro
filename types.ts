@@ -1,23 +1,17 @@
 
 export enum GamePhase {
   LOGIN = 'LOGIN',
-  MODE_SELECT = 'MODE_SELECT',
-  ROOM_SETUP = 'ROOM_SETUP',
   LOBBY = 'LOBBY',
-  LOBBY_ROOM = 'LOBBY_ROOM',
   MEMORY_PHASE = 'MEMORY_PHASE',
   ACTION_PHASE = 'ACTION_PHASE',
-  VALIDATION = 'VALIDATION',
   SUCCESS = 'SUCCESS',
   CHAPTER_COMPLETE = 'CHAPTER_COMPLETE',
   GAMEOVER = 'GAMEOVER',
-  LEADERBOARD = 'LEADERBOARD',
-  COMPETITION_RESULT = 'COMPETITION_RESULT'
 }
 
 export type Language = 'tr' | 'en';
-export type GameMode = 'SINGLE' | 'COMPETITIVE';
-export type PlayerRole = 'HOST' | 'GUEST';
+export type GameMode = 'SINGLE';
+
 
 export interface Chapter {
   id: number;
@@ -45,18 +39,6 @@ export interface UserData {
   currentLevel?: number;
 }
 
-export interface LeaderboardEntry {
-  username: string;
-  score: number;
-  date: string;
-}
 
-export interface CompetitionState {
-  roomCode: string;
-  opponentName: string;
-  opponentLevel: number;
-  opponentLives: number;
-  opponentScore: number;
-  isOpponentReady: boolean;
-  isFinished: boolean;
-}
+
+

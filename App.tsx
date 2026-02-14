@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { GamePhase, UserData, Chapter, LevelConfig, Language, GameMode, PlayerRole, CompetitionState } from './types';
+import { GamePhase, UserData, Chapter, LevelConfig, Language, GameMode } from './types';
 import { CHAPTERS, COLOR_MAP, getLevelConfig, INITIAL_LIVES, CHECK_LIMIT_PER_CHAPTER, ITEM_TRANSLATIONS, SPORTS } from './constants';
 import { storageService } from './services/storageService';
 import { audioService } from './services/audioService';
@@ -14,7 +14,7 @@ const translations = {
     subtitle: "Hafızanın sınırlarını zorlamaya hazır mısın?",
     username: "Kullanıcı Adı",
     play: "GİRİŞ YAP",
-    leaderboard: "Liderlik Tablosu",
+
     welcome: "Hoşgeldin",
     selectMode: "Oyun Modu Seç",
     singlePlayer: "Tek Oyunculu",
@@ -79,7 +79,7 @@ const translations = {
     subtitle: "Ready to push the limits of your memory?",
     username: "Username",
     play: "LOGIN",
-    leaderboard: "Leaderboard",
+
     welcome: "Welcome",
     selectMode: "Select Game Mode",
     singlePlayer: "Single Player",
@@ -142,141 +142,53 @@ const translations = {
 
 const App: React.FC = () => {
   const [lang, setLang] = useState<Language>(storageService.getLanguage() ?? 'tr');
-  const [user, setUser] = useState<UserData | null>(storageService.getUser());
-  const [phase, setPhase] = useState<GamePhase>(GamePhase.LOGIN);
+  const [user, setUser] = useState<UserData | null>(() => {
+    const existing = storageService.getUser();
+    if (existing) return existing;
+    const guestUser: UserData = {
+      username: 'Misafir',
+      highScore: 0,
+      unlockedChapters: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+      currentChapterId: 1,
+      currentLevel: 1
+    };
+    storageService.saveUser(guestUser);
+    return guestUser;
+  });
+  const [phase, setPhase] = useState<GamePhase>(GamePhase.LOBBY);
+
+  const t = translations[lang];
+
+  const [currentChapter, setCurrentChapter] = useState<Chapter>(CHAPTERS[0]);
+  const [currentLevel, setCurrentLevel] = useState<number>(1);
+  const [lives, setLives] = useState<number>(INITIAL_LIVES);
+  const [checksRemaining, setChecksRemaining] = useState<number>(CHECK_LIMIT_PER_CHAPTER);
+  const [targetStack, setTargetStack] = useState<string[]>([]);
+  const [userStack, setUserStack] = useState<string[]>([]);
+  const [validationResults, setValidationResults] = useState<boolean[] | null>(null);
+  const [timeLeft, setTimeLeft] = useState<number>(0);
+  const [aiMessage, setAiMessage] = useState<string>("");
+  const [showIntro, setShowIntro] = useState<boolean>(false);
+
+  // Special Game Modes State
+  const [matchingItems, setMatchingItems] = useState<string[]>([]);
+  const [isMatchingGameActive, setIsMatchingGameActive] = useState<boolean>(false);
+  const [matchingTransitionMessage, setMatchingTransitionMessage] = useState<string>("");
+  const [isPathFollowingActive, setIsPathFollowingActive] = useState<boolean>(false);
+
+  // UI State
+  const [lastValidationByCheck, setLastValidationByCheck] = useState<boolean>(false);
+  const [heroLoaded, setHeroLoaded] = useState<boolean>(false);
+  const [modeHeroLoaded, setModeHeroLoaded] = useState<boolean>(false);
+  const [singleHeroLoaded, setSingleHeroLoaded] = useState<boolean>(false);
+
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   // persist language choice
   useEffect(() => {
     storageService.saveLanguage(lang);
   }, [lang]);
-  const [gameMode, setGameMode] = useState<GameMode>('SINGLE');
-  
-  // Game Logic State
-  const [currentChapter, setCurrentChapter] = useState<Chapter>(CHAPTERS[0]);
-  const [currentLevel, setCurrentLevel] = useState<number>(1);
-  const [lives, setLives] = useState<number>(INITIAL_LIVES);
-  const [checksRemaining, setChecksRemaining] = useState<number>(CHECK_LIMIT_PER_CHAPTER);
-  const [perfectStreak, setPerfectStreak] = useState<number>(0);
-  
-  // Room / Competitive State
-  const [playerRole, setPlayerRole] = useState<PlayerRole | null>(null);
-  const [roomCode, setRoomCode] = useState<string>("");
-  const [opponent, setOpponent] = useState<CompetitionState | null>(null);
-  const [isReady, setIsReady] = useState(false);
-  
-  const [targetStack, setTargetStack] = useState<string[]>([]);
-  const [userStack, setUserStack] = useState<string[]>([]);
-  const [timeLeft, setTimeLeft] = useState<number>(0);
-  const [validationResults, setValidationResults] = useState<boolean[] | null>(null);
-  const [lastValidationByCheck, setLastValidationByCheck] = useState<boolean>(false);
-  const [aiMessage, setAiMessage] = useState<string>("");
-  const [showIntro, setShowIntro] = useState<boolean>(false);
-  const [isMatchingGameActive, setIsMatchingGameActive] = useState<boolean>(false);
-  const [matchingItems, setMatchingItems] = useState<string[]>([]);
-  const [matchingTransitionMessage, setMatchingTransitionMessage] = useState<string>("");
-  const [isPathFollowingActive, setIsPathFollowingActive] = useState<boolean>(false);
-  // whether the login hero image (PNG/SVG) successfully loaded
-  const [heroLoaded, setHeroLoaded] = useState<boolean>(false);
-  // whether the MODE_SELECT hero PNG successfully loaded (keeps login behavior independent)
-  const [modeHeroLoaded, setModeHeroLoaded] = useState<boolean>(false);
-  // whether the SINGLE_PLAYER hero PNG successfully loaded (keeps in-game background independent)
-  const [singleHeroLoaded, setSingleHeroLoaded] = useState<boolean>(false);
 
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const channelRef = useRef<BroadcastChannel | null>(null);
-  const t = translations[lang];
-
-  const leaveRoom = useCallback(() => {
-    if (roomCode) {
-      channelRef.current?.postMessage({ type: 'LEAVE_ROOM', payload: { code: roomCode } });
-    }
-    setRoomCode("");
-    setPlayerRole(null);
-    setOpponent(null);
-    setIsReady(false);
-    setPhase(GamePhase.MODE_SELECT);
-  }, [roomCode]);
-
-  // Initialize BroadcastChannel for simulated multiplayer
-  useEffect(() => {
-    channelRef.current = new BroadcastChannel('memory_stacker_sync');
-    channelRef.current.onmessage = (event) => {
-      const { type, payload } = event.data;
-
-      switch(type) {
-        case 'JOIN_REQUEST':
-          if (playerRole === 'HOST' && payload.code === roomCode) {
-            setOpponent({
-              roomCode: roomCode,
-              opponentName: payload.name,
-              opponentLevel: 1,
-              opponentLives: 3,
-              opponentScore: 0,
-              isOpponentReady: false,
-              isFinished: false
-            });
-            channelRef.current?.postMessage({ 
-              type: 'JOIN_ACCEPT', 
-              payload: { code: roomCode, hostName: user?.username } 
-            });
-          }
-          break;
-        case 'JOIN_ACCEPT':
-          if (playerRole === 'GUEST' && payload.code === roomCode) {
-            setOpponent(prev => ({
-              ...prev!,
-              opponentName: payload.hostName,
-            }));
-          }
-          break;
-        case 'READY_UP':
-          if (payload.code === roomCode) {
-            setOpponent(prev => prev ? ({ ...prev, isOpponentReady: true }) : null);
-          }
-          break;
-        case 'LEAVE_ROOM':
-          if (payload.code === roomCode) {
-            setAiMessage(t.opponentLeft);
-            setTimeout(() => {
-              setAiMessage("");
-              setOpponent(null);
-              setIsReady(false);
-              if (phase === GamePhase.LOBBY_ROOM || phase === GamePhase.MEMORY_PHASE || phase === GamePhase.ACTION_PHASE) {
-                 setPhase(GamePhase.ROOM_SETUP);
-                 setPlayerRole(null);
-              }
-            }, 2000);
-          }
-          break;
-        case 'CHAPTER_SELECT':
-          if (playerRole === 'GUEST' && payload.code === roomCode) {
-            const chapter = CHAPTERS.find(c => c.id === payload.chapterId);
-            if (chapter) setCurrentChapter(chapter);
-          }
-          break;
-        case 'START_GAME':
-          if (payload.code === roomCode) {
-            setPhase(GamePhase.MEMORY_PHASE);
-            startCompetitiveLevel(payload.stacks);
-          }
-          break;
-        case 'PROGRESS_UPDATE':
-          if (payload.code === roomCode) {
-            setOpponent(prev => prev ? ({
-              ...prev,
-              opponentLevel: payload.level,
-              opponentLives: payload.lives,
-              isFinished: payload.isFinished
-            }) : null);
-          }
-          break;
-      }
-    };
-
-    return () => {
-      channelRef.current?.close();
-    };
-  }, [playerRole, roomCode, user, phase, t.opponentLeft]);
 
   const getItemLabel = (item: string) => ITEM_TRANSLATIONS[item]?.[lang] || item;
 
@@ -310,7 +222,7 @@ const App: React.FC = () => {
 
     const config = getLevelConfig(chapter.id, levelNum);
     const newStack: string[] = seed || [];
-    
+
     // Generate stack only if seed not provided
     if (!seed) {
       if (chapter.isMixed && chapter.categories) {
@@ -325,12 +237,7 @@ const App: React.FC = () => {
         }
       }
 
-      if (gameMode === 'COMPETITIVE' && playerRole === 'HOST') {
-        channelRef.current?.postMessage({
-          type: 'START_GAME',
-          payload: { code: roomCode, stacks: newStack }
-        });
-      }
+
     }
 
     setTargetStack(newStack);
@@ -341,19 +248,9 @@ const App: React.FC = () => {
     setTimeLeft(config.viewTime);
     setAiMessage(`${t.chapter} ${chapter.id} - ${t.stage} ${levelNum}: ${t.memoryPrompt}`);
     setShowIntro(showIntroScreen);
-  }, [t, gameMode, playerRole, roomCode]);
+  }, [t]);
 
-  const startCompetitiveLevel = (stacks: string[]) => {
-    const config = getLevelConfig(currentChapter.id, currentLevel);
-    setTargetStack(stacks);
-    setUserStack([]);
-    setValidationResults(null);
-    setChecksRemaining(CHECK_LIMIT_PER_CHAPTER);
-    setPhase(GamePhase.MEMORY_PHASE);
-    setTimeLeft(config.viewTime);
-    setAiMessage(`${t.stage} ${currentLevel}: ${t.memoryPrompt}`);
-    setShowIntro(true);
-  };
+
 
   const handleStartIntro = () => {
     const config = getLevelConfig(currentChapter.id, currentLevel);
@@ -375,31 +272,15 @@ const App: React.FC = () => {
         setTimeLeft(config.actionTime);
         setAiMessage(t.actionPrompt);
       } else if (phase === GamePhase.ACTION_PHASE) {
-        handleFinish(); 
+        handleFinish();
       }
     }
     return () => { if (timerRef.current) clearTimeout(timerRef.current); };
   }, [timeLeft, phase, t, showIntro]);
 
-  useEffect(() => {
-    if (gameMode === 'COMPETITIVE') {
-      channelRef.current?.postMessage({
-        type: 'PROGRESS_UPDATE',
-        payload: { 
-          code: roomCode, 
-          level: currentLevel, 
-          lives: lives, 
-          isFinished: phase === GamePhase.GAMEOVER || phase === GamePhase.COMPETITION_RESULT
-        }
-      });
-    }
-  }, [currentLevel, lives, phase, gameMode, roomCode]);
 
-  useEffect(() => {
-    if (gameMode === 'COMPETITIVE' && opponent?.isFinished && (phase === GamePhase.GAMEOVER || phase === GamePhase.COMPETITION_RESULT)) {
-        setPhase(GamePhase.COMPETITION_RESULT);
-    }
-  }, [opponent?.isFinished, phase, gameMode]);
+
+
 
   useEffect(() => {
     if (phase !== GamePhase.MEMORY_PHASE && phase !== GamePhase.ACTION_PHASE && phase !== GamePhase.SUCCESS) {
@@ -407,77 +288,9 @@ const App: React.FC = () => {
     }
   }, [phase]);
 
-  const handleLogin = (username: string) => {
-    const existingUser = storageService.getUser();
-    let userData: UserData;
-    
-    if (existingUser && existingUser.username === username) {
-      // Mevcut kullanıcı giriş yapıyor - ilerleme durumunu yükle
-      userData = existingUser;
-      setUser(userData);
-      
-      // Kaydedilen bölüm ve level'i yükle
-      if (userData.currentChapterId) {
-        const savedChapter = CHAPTERS.find(ch => ch.id === userData.currentChapterId);
-        if (savedChapter) {
-          setCurrentChapter(savedChapter);
-        }
-      }
-      if (userData.currentLevel) {
-        setCurrentLevel(userData.currentLevel);
-      }
-    } else {
-      // Yeni kullanıcı
-      userData = { 
-        username, 
-        highScore: 0, 
-        unlockedChapters: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
-        currentChapterId: 1,
-        currentLevel: 1
-      };
-      setUser(userData);
-      storageService.saveUser(userData);
-    }
-    
-    setPhase(GamePhase.MODE_SELECT);
-  };
 
-  const createRoom = () => {
-    const code = "MS-" + Math.floor(1000 + Math.random() * 9000);
-    setRoomCode(code);
-    setPlayerRole('HOST');
-    setPhase(GamePhase.ROOM_SETUP);
-  };
 
-  const joinRoom = (code: string) => {
-    setRoomCode(code);
-    setPlayerRole('GUEST');
-    setOpponent({
-        roomCode: code,
-        opponentName: "...",
-        opponentLevel: 1,
-        opponentLives: 3,
-        opponentScore: 0,
-        isOpponentReady: false,
-        isFinished: false
-    });
-    channelRef.current?.postMessage({ 
-      type: 'JOIN_REQUEST', 
-      payload: { code, name: user?.username } 
-    });
-  };
 
-  const handleReady = () => {
-    setIsReady(true);
-    channelRef.current?.postMessage({ type: 'READY_UP', payload: { code: roomCode } });
-  };
-
-  const startCompetition = () => {
-    // HOST only, and both players must be ready
-    if (playerRole === 'HOST' && isReady && opponent?.isOpponentReady) {
-        startLevel(currentChapter, 1);
-    }
-  };
 
   const handleSelectItem = useCallback((item: string) => {
     audioService.playClick();
@@ -486,28 +299,22 @@ const App: React.FC = () => {
   }, []);
 
   const handleFinish = () => {
-    const isCorrect = userStack.length === targetStack.length && 
-                      userStack.every((val, idx) => val === targetStack[idx]);
+    const isCorrect = userStack.length === targetStack.length &&
+      userStack.every((val, idx) => val === targetStack[idx]);
 
     if (isCorrect) {
       audioService.playSuccess();
       const maxStages = (currentChapter.id >= 3) ? 5 : 10;
       if (currentLevel >= maxStages) {
-        if (gameMode === 'SINGLE') {
-           storageService.unlockNextChapter(currentChapter.id);
-           // İlerleme durumunu kaydet - bölüm tamamlandı, sonraki bölümün 1. level'ine geç
-           storageService.saveProgress(currentChapter.id + 1, 1);
-           setPhase(GamePhase.CHAPTER_COMPLETE);
-        } else {
-           setPhase(GamePhase.COMPETITION_RESULT);
-        }
+        // İlerleme durumunu kaydet - bölüm tamamlandı, sonraki bölümün 1. level'ine geç
+        storageService.saveProgress(currentChapter.id + 1, 1);
+        setPhase(GamePhase.CHAPTER_COMPLETE);
       } else {
         const nextLevel = currentLevel + 1;
         setCurrentLevel(nextLevel);
         // İlerleme durumunu kaydet
-        if (gameMode === 'SINGLE') {
-          storageService.saveProgress(currentChapter.id, nextLevel);
-        }
+        // İlerleme durumunu kaydet
+        storageService.saveProgress(currentChapter.id, nextLevel);
         setPhase(GamePhase.SUCCESS);
       }
     } else {
@@ -522,19 +329,17 @@ const App: React.FC = () => {
           startLevel(currentChapter, currentLevel);
         }, 1500);
       } else {
-        if (gameMode === 'SINGLE') {
-            setAiMessage(t.noLives);
-            setTimeout(() => {
-              setLives(INITIAL_LIVES);
-              setCurrentLevel(1);
-              startLevel(currentChapter, 1);
-            }, 2000);
-        } else {
-            setPhase(GamePhase.COMPETITION_RESULT);
-        }
+
+        setAiMessage(t.noLives);
+        setTimeout(() => {
+          setLives(INITIAL_LIVES);
+          setCurrentLevel(1);
+          startLevel(currentChapter, 1);
+        }, 2000);
       }
     }
-  };
+  }
+
 
   const handleMatchingGameComplete = (success: boolean, resetToStage1?: boolean) => {
     if (success) {
@@ -548,26 +353,21 @@ const App: React.FC = () => {
         setTimeout(() => {
           setIsMatchingGameActive(false);
           setMatchingTransitionMessage("");
-          if (gameMode === 'SINGLE') {
-             setPhase(GamePhase.CHAPTER_COMPLETE);
-          } else {
-             setPhase(GamePhase.COMPETITION_RESULT);
-          }
+          setPhase(GamePhase.CHAPTER_COMPLETE);
         }, 2000);
       } else {
         // Sonraki aşamaya geçiş - Hemen geç
         const nextLevel = currentLevel + 1;
         setCurrentLevel(nextLevel);
         // İlerleme durumunu kaydet
-        if (gameMode === 'SINGLE') {
-          storageService.saveProgress(currentChapter.id, nextLevel);
-        }
+        // İlerleme durumunu kaydet
+        storageService.saveProgress(currentChapter.id, nextLevel);
         startLevel(currentChapter, nextLevel);
         setMatchingTransitionMessage("");
       }
     } else {
       audioService.playError();
-      
+
       // If resetToStage1 is true, go back to stage 1
       if (resetToStage1) {
         setMatchingTransitionMessage(lang === 'tr' ? '3 hakkın bitti! 1. aşamaya dönüyorsun...' : 'No attempts left! Going back to Stage 1...');
@@ -585,18 +385,13 @@ const App: React.FC = () => {
             startLevel(currentChapter, currentLevel);
           }, 1500);
         } else {
-          if (gameMode === 'SINGLE') {
-              setAiMessage(t.noLives);
-              setTimeout(() => {
-                setLives(INITIAL_LIVES);
-                setCurrentLevel(1);
-                setMatchingTransitionMessage("");
-                startLevel(currentChapter, 1);
-              }, 2000);
-          } else {
-              setIsMatchingGameActive(false);
-              setPhase(GamePhase.COMPETITION_RESULT);
-          }
+          setAiMessage(t.noLives);
+          setTimeout(() => {
+            setLives(INITIAL_LIVES);
+            setCurrentLevel(1);
+            setMatchingTransitionMessage("");
+            startLevel(currentChapter, 1);
+          }, 2000);
         }
       }
     }
@@ -628,16 +423,9 @@ const App: React.FC = () => {
   };
 
   const resetToMenu = () => {
-    if (gameMode === 'COMPETITIVE' && roomCode) {
-      channelRef.current?.postMessage({ type: 'LEAVE_ROOM', payload: { code: roomCode } });
-    }
-    setPhase(GamePhase.MODE_SELECT);
+    setPhase(GamePhase.LOBBY);
     setLives(INITIAL_LIVES);
     setCurrentLevel(1);
-    setOpponent(null);
-    setIsReady(false);
-    setRoomCode("");
-    setPlayerRole(null);
   };
 
   const handleBackFromMatchingGame = () => {
@@ -662,19 +450,13 @@ const App: React.FC = () => {
         // Chapter complete - Sonraki bölümü aç
         storageService.unlockNextChapter(currentChapter.id);
         setIsPathFollowingActive(false);
-        if (gameMode === 'SINGLE') {
-          setPhase(GamePhase.CHAPTER_COMPLETE);
-        } else {
-          setPhase(GamePhase.COMPETITION_RESULT);
-        }
+        setPhase(GamePhase.CHAPTER_COMPLETE);
       } else {
         // Move to next stage immediately (component already waited 2 seconds)
         const nextLevel = currentLevel + 1;
         setCurrentLevel(nextLevel);
         // İlerleme durumunu kaydet
-        if (gameMode === 'SINGLE') {
-          storageService.saveProgress(currentChapter.id, nextLevel);
-        }
+        storageService.saveProgress(currentChapter.id, nextLevel);
         startLevel(currentChapter, nextLevel);
       }
     } else {
@@ -686,17 +468,12 @@ const App: React.FC = () => {
           startLevel(currentChapter, currentLevel);
         }, 1500);
       } else {
-        if (gameMode === 'SINGLE') {
-          setTimeout(() => {
-            setLives(INITIAL_LIVES);
-            setCurrentLevel(1);
-            setIsPathFollowingActive(false);
-            startLevel(currentChapter, 1);
-          }, 2000);
-        } else {
+        setTimeout(() => {
+          setLives(INITIAL_LIVES);
+          setCurrentLevel(1);
           setIsPathFollowingActive(false);
-          setPhase(GamePhase.COMPETITION_RESULT);
-        }
+          startLevel(currentChapter, 1);
+        }, 2000);
       }
     }
   };
@@ -717,9 +494,7 @@ const App: React.FC = () => {
     setCurrentLevel(1);
     setChecksRemaining(CHECK_LIMIT_PER_CHAPTER);
     // İlerleme durumunu kaydet
-    if (gameMode === 'SINGLE') {
-      storageService.saveProgress(chapter.id, 1);
-    }
+    storageService.saveProgress(chapter.id, 1);
     startLevel(chapter, 1);
   };
 
@@ -740,7 +515,7 @@ const App: React.FC = () => {
         stageNo={currentLevel}
         chapterId={currentChapter.id}
         transitionMessage={matchingTransitionMessage}
-        hideIntroHomeButton={currentChapter.id >= 9}
+
         onBack={handleBackFromMatchingGame}
         onHome={handleHomeFromMatchingGame}
       />
@@ -761,8 +536,7 @@ const App: React.FC = () => {
     );
   }
 
-  const isChapterOneScreen = gameMode === 'SINGLE'
-    && (phase === GamePhase.MEMORY_PHASE || phase === GamePhase.ACTION_PHASE || phase === GamePhase.SUCCESS)
+  const isChapterOneScreen = (phase === GamePhase.MEMORY_PHASE || phase === GamePhase.ACTION_PHASE || phase === GamePhase.SUCCESS)
     && currentChapter.id === 1;
   const singlePlayerBgImage = isChapterOneScreen ? '/1bolum.png' : '/single-player.png';
   const singlePlayerBgOpacity = isChapterOneScreen ? 'opacity-40' : 'opacity-100';
@@ -798,35 +572,10 @@ const App: React.FC = () => {
       )}
 
       {/* full-viewport hero background for the MODE_SELECT screen (uses uploaded PNG the same way as the login hero) */}
-      {phase === GamePhase.MODE_SELECT && (
-        <div className="fixed inset-0 z-0 pointer-events-none">
-          {/* Colorful gradient background */}
-          <div className="absolute inset-0 bg-gradient-to-br from-purple-900 via-blue-900 to-cyan-900" aria-hidden="true" />
 
-          {/* always-available PNG background (primary) */}
-          <div className="absolute inset-0 bg-[url('/select-game.png')] bg-cover bg-center opacity-100 transition-opacity duration-300 hero-bg-fallback" aria-hidden="true" />
-
-          <img
-            src="/select-game.png"
-            alt=""
-            aria-hidden="true"
-            className={`hero-img w-full h-full object-cover transition-transform transition-opacity duration-700 ${modeHeroLoaded ? 'opacity-100 scale-100' : 'opacity-0 scale-105'}`}
-            onLoad={() => setModeHeroLoaded(true)}
-            onError={() => {
-              // PNG failed to load — keep modeHeroLoaded false so the dark fallback remains
-              setModeHeroLoaded(false);
-            }}
-          />
-
-          {/* subtle vignette to improve contrast for the cards */}
-          <div className={`absolute inset-0 transition-opacity duration-700 ${modeHeroLoaded ? 'opacity-100' : 'opacity-0'}`} aria-hidden="true">
-            <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/40 pointer-events-none" />
-          </div>
-        </div>
-      )}
 
       {/* full-viewport hero background for SINGLE-PLAYER screens (uses `public/single-player.png` and mirrors the login placement) */}
-      {gameMode === 'SINGLE' && phase !== GamePhase.LOGIN && phase !== GamePhase.MODE_SELECT && (
+      {phase !== GamePhase.LOGIN && (
         <div className="fixed inset-0 z-0 pointer-events-none">
           {/* Colorful gradient background */}
           <div className="absolute inset-0 bg-gradient-to-br from-indigo-900 via-purple-900 to-pink-900" aria-hidden="true" />
@@ -867,462 +616,284 @@ const App: React.FC = () => {
             <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/40 pointer-events-none" />
           </div>
         </div>
-      )}  
-
-      {/* language selector for unauthenticated screens (LOGIN / MODE_SELECT) */}
-      {(phase === GamePhase.LOGIN || phase === GamePhase.MODE_SELECT) && (
-        <div className="absolute top-4 right-4 z-50">
-          <label htmlFor="lang-compact" className="sr-only">Language</label>
-          <select
-            id="lang-compact"
-            value={lang}
-            onChange={(e) => setLang(e.target.value as Language)}
-            className="bg-slate-800 text-sm text-slate-200 rounded-md p-2 border border-slate-700"
-            aria-label="Language selector"
-          >
-            <option value="tr">TR</option>
-            <option value="en">EN</option>
-          </select>
-        </div>
       )}
 
-      {/* HUD */}
-      {phase !== GamePhase.LOGIN && phase !== GamePhase.MODE_SELECT && (
-        <div className="fixed top-0 left-0 right-0 p-4 flex justify-between items-center glass z-50">
-          <div className="flex items-center gap-3">
-             <button 
-               onClick={resetToMenu} 
-               className="w-12 h-12 flex items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 border border-blue-400/30 hover:from-blue-500 hover:to-blue-600 transition-all hover:scale-110 active:scale-95 shadow-lg shadow-blue-500/30 backdrop-blur-sm text-xl"
-             >
-               🏠
-             </button>
-             {(phase === GamePhase.MEMORY_PHASE || phase === GamePhase.ACTION_PHASE || phase === GamePhase.SUCCESS || isPathFollowingActive) && gameMode === 'SINGLE' && (
-               <button 
-                 onClick={() => {
-                   setIsMatchingGameActive(false);
-                   setIsPathFollowingActive(false);
-                   setPhase(GamePhase.LOBBY);
-                   setCurrentLevel(1);
-                   setLives(INITIAL_LIVES);
-                 }} 
-                 title={t.goBack}
-                 className="w-12 h-12 flex items-center justify-center rounded-xl bg-gradient-to-br from-purple-600 to-purple-700 border border-purple-400/30 hover:from-purple-500 hover:to-purple-600 transition-all hover:scale-110 active:scale-95 shadow-lg shadow-purple-500/30 backdrop-blur-sm text-2xl font-bold text-white"
-               >
-                 ←
-               </button>
-             )}
-             {/* Lives for Path Following Game */}
-             {isPathFollowingActive && gameMode === 'SINGLE' && (
-               <>
-                 <div className="text-pink-500 flex gap-1 text-xl">
-                   {Array.from({ length: 3 }).map((_, i) => (<span key={i}>{i < lives ? '❤️' : '🖤'}</span>))}
-                 </div>
-               </>
-             )}
-             {phase !== GamePhase.ROOM_SETUP && phase !== GamePhase.LOBBY && phase !== GamePhase.LOBBY_ROOM && gameMode === 'COMPETITIVE' && (
-                <>
-                  <div className="text-pink-500 flex gap-1 text-xl">
-                    {Array.from({ length: 3 }).map((_, i) => (<span key={i}>{i < lives ? '❤️' : '🖤'}</span>))}
-                  </div>
-                </>
-             )}
+      {/* Unified Top Bar for Lobby */}
+      {phase === GamePhase.LOBBY && (
+        <div className="fixed top-0 left-0 w-full z-50 bg-[#3C3063] backdrop-blur-md border-b border-white/5 px-4 py-3 flex justify-between items-center shadow-lg">
+          <div className="flex items-center gap-2">
+            <img src="/logo.png" alt="Memory Stacker Logo" className="h-16 w-auto object-contain origin-left scale-125" />
           </div>
-          <div className="flex flex-col items-center">
-             {gameMode === 'COMPETITIVE' && <div className="text-[10px] text-slate-400 uppercase tracking-widest font-bold">{currentChapter.name[lang]}</div>}
-             {(phase === GamePhase.MEMORY_PHASE || phase === GamePhase.ACTION_PHASE || phase === GamePhase.SUCCESS) && gameMode === 'COMPETITIVE' && (
-               <div className="text-lg font-orbitron text-white">{t.stage} {currentLevel}</div>
-             )}
-          </div>
+
           <div className="flex items-center gap-3">
-             {gameMode === 'COMPETITIVE' && <div className="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center font-bold border-2 border-white/20">{timeLeft}</div>}
+
+            <select
+              value={lang}
+              onChange={(e) => setLang(e.target.value as Language)}
+              className="bg-slate-800 text-xs text-slate-200 rounded-full py-1.5 px-3 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/50 cursor-pointer hover:bg-slate-700 transition-colors"
+              aria-label="Language selector"
+            >
+              <option value="tr">🇹🇷 TR</option>
+              <option value="en">🇬🇧 EN</option>
+            </select>
           </div>
         </div>
       )}
 
-      <div className={`w-full max-w-6xl flex flex-col items-center ${phase === GamePhase.LOGIN ? 'mt-28 md:mt-36' : 'mt-12'}`}> 
-        
-        {phase === GamePhase.LOGIN && (
-          <div className="fixed left-1/2 transform -translate-x-1/2 bottom-5 lg:bottom-24 z-50 flex flex-col items-center gap-4 px-4">
-            {/* title removed — artwork provides the logo/text */}
+      {/* spacer for fixed header */}
+      {phase === GamePhase.LOBBY && <div className="h-16 w-full"></div>}
 
-            <div className="glass login-card p-6 md:p-10 rounded-3xl w-full max-w-md text-center animate-drop">
-              <form onSubmit={(e) => {
-                e.preventDefault();
-                const name = (e.currentTarget.elements.namedItem('username') as HTMLInputElement).value;
-                if (name) handleLogin(name);
-              }} className="space-y-4">
-                <input name="username" placeholder={t.username} className="w-full login-input p-4 rounded-xl" required />
-                <button className="w-full login-btn p-4 rounded-xl font-semibold text-lg transition-transform">{t.play}</button>
-              </form>
-              <p className="text-slate-700 mt-6 text-sm">{t.subtitle}</p>
-            </div>
-          </div>
-        )}
+      <div className={`w-full max-w-6xl flex flex-col items-center ${phase === GamePhase.LOBBY ? 'mt-6' : 'mt-0'} relative`}>
 
-        {phase === GamePhase.MODE_SELECT && (
-          <div className="glass mode-card p-10 rounded-3xl w-full max-w-2xl text-center animate-drop">
-            <h2 className="text-3xl font-orbitron mb-8">{t.selectMode}</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-               <button onClick={() => { setGameMode('SINGLE'); setPhase(GamePhase.LOBBY); }} className="mode-option p-8 rounded-2xl bg-blue-600/20 border border-blue-500/50 hover:bg-blue-600/30 transition-all group">
-                  <div className="text-5xl mb-4 group-hover:scale-110 transition-transform">👤</div>
-                  <div className="font-bold text-xl">{t.singlePlayer}</div>
-               </button>
-               <button onClick={() => { setGameMode('COMPETITIVE'); setPhase(GamePhase.ROOM_SETUP); }} className="mode-option p-8 rounded-2xl bg-purple-600/20 border border-purple-500/50 hover:bg-purple-600/30 transition-all group">
-                  <div className="text-5xl mb-4 group-hover:scale-110 transition-transform">⚔️</div>
-                  <div className="font-bold text-xl">{t.competitive}</div>
-               </button>
-            </div>
-          </div>
-        )} 
+        {/* Old language selector removed */}
 
-        {phase === GamePhase.ROOM_SETUP && (
-          <div className="fixed inset-0 flex items-center justify-center p-4" style={{backgroundImage: 'url(/war-landing.png)', backgroundSize: 'cover', backgroundPosition: 'left center'}}>
-            <div className="absolute inset-0 bg-black/30"></div>
-            <div className="glass p-10 rounded-3xl w-full max-w-md text-center animate-drop relative z-10 bg-slate-950/95">
-              {!playerRole ? (
-              <div className="space-y-6">
-                <button onClick={createRoom} className="w-full p-6 rounded-2xl bg-emerald-600 border border-emerald-500 hover:bg-emerald-700 font-bold">{t.createRoom}</button>
-                <div className="flex items-center gap-4">
-                   <div className="h-[1px] flex-1 bg-slate-700"></div>
-                   <span className="text-slate-500 text-sm">{t.or}</span>
-                   <div className="h-[1px] flex-1 bg-slate-700"></div>
-                </div>
-                <div className="space-y-2">
-                   <input id="joinCode" placeholder={t.enterCode} className="w-full bg-slate-800 border border-slate-700 p-4 rounded-xl outline-none" />
-                   <button onClick={() => {
-                     const code = (document.getElementById('joinCode') as HTMLInputElement).value;
-                     if (code) joinRoom(code);
-                   }} className="w-full p-4 rounded-xl bg-purple-600 font-bold">{t.joinRoom}</button>
-                </div>
-                <button onClick={() => setPhase(GamePhase.MODE_SELECT)} className="w-full text-slate-500 text-sm font-bold uppercase hover:text-white transition-colors">{t.goBack}</button>
-              </div>
-            ) : (
-               <div className="space-y-6">
-                  <div className="bg-slate-800 p-6 rounded-2xl border border-blue-500/30">
-                     <p className="text-slate-400 text-xs mb-2 uppercase tracking-widest">{t.roomCode}</p>
-                     <p className="text-4xl font-orbitron font-bold text-blue-400 tracking-widest">{roomCode}</p>
-                     <button onClick={() => {
-                       navigator.clipboard.writeText(roomCode);
-                       setAiMessage(t.roomCodeCopied);
-                       setTimeout(() => setAiMessage("") , 2000);
-                     }} className="mt-4 text-xs text-blue-500 font-bold uppercase underline">{t.copy}</button>
-                  </div>
-                  {opponent ? (
-                    <div className="animate-pulse flex flex-col items-center gap-2">
-                       <p className="text-emerald-400 font-bold">✨ {t.opponentJoined}</p>
-                       <p className="text-lg font-bold">{opponent.opponentName}</p>
-                       <button onClick={() => setPhase(GamePhase.LOBBY_ROOM)} className="mt-4 w-full bg-blue-600 p-4 rounded-xl font-bold">{t.continue}</button>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center gap-4">
-                       <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
-                       <p className="text-slate-400">{t.waitingOpponent}</p>
-                    </div>
-                  )}
-                  <button onClick={leaveRoom} className="w-full py-2 bg-slate-800 text-red-500 text-xs font-bold rounded-lg border border-red-500/20 hover:bg-red-500/10 transition-colors uppercase">{t.cancel}</button>
-               </div>
-            )}
-            </div>
-          </div>
-        )}
+
+
+
+
+
 
         {phase === GamePhase.LOBBY && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-10 w-full max-w-6xl animate-drop">
-             <div className="bg-slate-800/90 backdrop-blur-xl p-10 rounded-3xl border border-blue-500/40 hover:border-blue-500/60 transition-all hover:shadow-blue-500/15 hover:shadow-2xl">
-               <div className="flex items-center gap-3 mb-8">
-                 <div className="w-1 h-8 bg-gradient-to-b from-blue-400 to-cyan-500 rounded-full"></div>
-                 <div>
-                   <div className="text-blue-300 text-xs font-bold uppercase tracking-wider opacity-75">Aşama 1</div>
-                   <div className="text-2xl font-bold bg-gradient-to-r from-blue-400 to-cyan-300 bg-clip-text text-transparent uppercase tracking-tight">{t.stage1}</div>
-                 </div>
-               </div>
-               <p className="text-slate-400 text-xs mb-6 leading-relaxed">Temel kavramları öğrenin ve hafızanız geliştirin</p>
-               <div className="grid grid-cols-2 gap-5">
-                 {CHAPTERS.slice(0, 4).map(chapter => (
-                   <ChapterCard key={chapter.id} chapter={chapter} user={user} onClick={() => handleChapterSelect(chapter)} lang={lang} t={t} />
-                 ))}
-               </div>
-             </div>
-             <div className="bg-slate-800/90 backdrop-blur-xl p-10 rounded-3xl border border-purple-500/40 hover:border-purple-500/60 transition-all hover:shadow-purple-500/15 hover:shadow-2xl">
-               <div className="flex items-center gap-3 mb-8">
-                 <div className="w-1 h-8 bg-gradient-to-b from-purple-400 to-pink-500 rounded-full"></div>
-                 <div>
-                   <div className="text-purple-300 text-xs font-bold uppercase tracking-wider opacity-75">Aşama 2</div>
-                   <div className="text-2xl font-bold bg-gradient-to-r from-purple-400 to-pink-300 bg-clip-text text-transparent uppercase tracking-tight">{t.stage2}</div>
-                 </div>
-               </div>
-               <p className="text-slate-400 text-xs mb-6 leading-relaxed">Birden fazla kategoride ustalışın ve zorlukları aşın</p>
-               <div className="grid grid-cols-2 gap-5">
-                 {CHAPTERS.slice(4, 8).map(chapter => (
-                   <ChapterCard key={chapter.id} chapter={chapter} user={user} onClick={() => handleChapterSelect(chapter)} lang={lang} t={t} />
-                 ))}
-               </div>
-             </div>
-             <div className="bg-slate-800/90 backdrop-blur-xl p-10 rounded-3xl border border-emerald-500/40 hover:border-emerald-500/60 transition-all hover:shadow-emerald-500/15 hover:shadow-2xl">
-               <div className="flex items-center gap-3 mb-8">
-                 <div className="w-1 h-8 bg-gradient-to-b from-emerald-400 to-cyan-500 rounded-full"></div>
-                 <div>
-                   <div className="text-emerald-300 text-xs font-bold uppercase tracking-wider opacity-75">Aşama 3</div>
-                   <div className="text-2xl font-bold bg-gradient-to-r from-emerald-400 to-cyan-300 bg-clip-text text-transparent uppercase tracking-tight">{lang === 'tr' ? 'EŞLEŞTİRME OYUNU' : 'MATCHING GAME'}</div>
-                 </div>
-               </div>
-               <p className="text-slate-400 text-xs mb-6 leading-relaxed">{lang === 'tr' ? 'Kartları eşleştirerek hafızanızı geliştirin' : 'Match cards and enhance your memory'}</p>
-               <div className="grid grid-cols-1 gap-5">
-                 {CHAPTERS.slice(8, 11).map(chapter => (
-                   <ChapterCard key={chapter.id} chapter={chapter} user={user} onClick={() => handleChapterSelect(chapter)} lang={lang} t={t} />
-                 ))}
-               </div>
-             </div>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-10 w-full max-w-6xl animate-drop px-4 md:px-0">
+            <div className="bg-slate-800/90 backdrop-blur-xl p-6 md:p-10 rounded-3xl border border-blue-500/40 hover:border-blue-500/60 transition-all hover:shadow-blue-500/15 hover:shadow-2xl">
+              <div className="flex items-center gap-3 mb-8">
+                <div className="w-1 h-8 bg-gradient-to-b from-blue-400 to-cyan-500 rounded-full"></div>
+                <div>
+                  <div className="text-blue-300 text-xs font-bold uppercase tracking-wider opacity-75">Aşama 1</div>
+                  <div className="text-2xl font-bold bg-gradient-to-r from-blue-400 to-cyan-300 bg-clip-text text-transparent uppercase tracking-tight">{t.stage1}</div>
+                </div>
+              </div>
+              <p className="text-slate-400 text-xs mb-6 leading-relaxed">Temel kavramları öğrenin ve hafızanız geliştirin</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-5">
+                {CHAPTERS.slice(0, 4).map(chapter => (
+                  <ChapterCard key={chapter.id} chapter={chapter} user={user} onClick={() => handleChapterSelect(chapter)} lang={lang} t={t} />
+                ))}
+              </div>
+            </div>
+            <div className="bg-slate-800/90 backdrop-blur-xl p-6 md:p-10 rounded-3xl border border-purple-500/40 hover:border-purple-500/60 transition-all hover:shadow-purple-500/15 hover:shadow-2xl">
+              <div className="flex items-center gap-3 mb-8">
+                <div className="w-1 h-8 bg-gradient-to-b from-purple-400 to-pink-500 rounded-full"></div>
+                <div>
+                  <div className="text-purple-300 text-xs font-bold uppercase tracking-wider opacity-75">Aşama 2</div>
+                  <div className="text-2xl font-bold bg-gradient-to-r from-purple-400 to-pink-300 bg-clip-text text-transparent uppercase tracking-tight">{t.stage2}</div>
+                </div>
+              </div>
+              <p className="text-slate-400 text-xs mb-6 leading-relaxed">Birden fazla kategoride ustalışın ve zorlukları aşın</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-5">
+                {CHAPTERS.slice(4, 8).map(chapter => (
+                  <ChapterCard key={chapter.id} chapter={chapter} user={user} onClick={() => handleChapterSelect(chapter)} lang={lang} t={t} />
+                ))}
+              </div>
+            </div>
+            <div className="bg-slate-800/90 backdrop-blur-xl p-6 md:p-10 rounded-3xl border border-emerald-500/40 hover:border-emerald-500/60 transition-all hover:shadow-emerald-500/15 hover:shadow-2xl">
+              <div className="flex items-center gap-3 mb-8">
+                <div className="w-1 h-8 bg-gradient-to-b from-emerald-400 to-cyan-500 rounded-full"></div>
+                <div>
+                  <div className="text-emerald-300 text-xs font-bold uppercase tracking-wider opacity-75">Aşama 3</div>
+                  <div className="text-2xl font-bold bg-gradient-to-r from-emerald-400 to-cyan-300 bg-clip-text text-transparent uppercase tracking-tight">{lang === 'tr' ? 'EŞLEŞTİRME OYUNU' : 'MATCHING GAME'}</div>
+                </div>
+              </div>
+              <p className="text-slate-400 text-xs mb-6 leading-relaxed">{lang === 'tr' ? 'Kartları eşleştirerek hafızanızı geliştirin' : 'Match cards and enhance your memory'}</p>
+              <div className="grid grid-cols-1 gap-3 md:gap-5">
+                {CHAPTERS.slice(8, 11).map(chapter => (
+                  <ChapterCard key={chapter.id} chapter={chapter} user={user} onClick={() => handleChapterSelect(chapter)} lang={lang} t={t} />
+                ))}
+              </div>
+            </div>
           </div>
         )}
 
-        {phase === GamePhase.LOBBY_ROOM && (
-          <div className="glass p-10 rounded-3xl w-full max-w-4xl animate-drop relative">
-             <button onClick={leaveRoom} className="absolute top-4 right-4 px-4 py-2 bg-red-600/10 text-red-500 border border-red-600/30 rounded-xl text-xs font-bold hover:bg-red-600/20 transition-colors">{t.leaveRoom}</button>
-             
-             <div className="flex flex-col md:flex-row gap-12 items-center justify-between">
-                <div className="flex-1 text-center">
-                   <div className="w-24 h-24 bg-blue-600/20 rounded-full flex items-center justify-center text-4xl mx-auto mb-4 border-2 border-blue-500/50">👤</div>
-                   <p className="text-2xl font-bold">{user?.username}</p>
-                   <p className="text-xs text-blue-400 font-bold mt-1">{playerRole === 'HOST' ? t.host : t.guest}</p>
-                   {isReady ? (
-                      <span className="mt-4 inline-block px-4 py-1 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-bold uppercase tracking-widest">{t.readyShort}</span>
-                   ) : (
-                      <button onClick={handleReady} className="mt-4 px-8 py-2 bg-blue-600 rounded-full font-bold text-sm hover:scale-105 active:scale-95 transition-transform">{t.ready}</button>
-                   )}
-                </div>
 
-                <div className="text-center">
-                   <div className="text-4xl font-orbitron font-bold text-slate-700">VS</div>
-                </div>
-
-                <div className="flex-1 text-center">
-                   <div className="w-24 h-24 bg-purple-600/20 rounded-full flex items-center justify-center text-4xl mx-auto mb-4 border-2 border-purple-500/50">👤</div>
-                   <p className="text-2xl font-bold">{opponent?.opponentName}</p>
-                   <p className="text-xs text-purple-400 font-bold mt-1">{playerRole === 'HOST' ? t.guest : t.host}</p>
-                   {opponent?.isOpponentReady ? (
-                      <span className="mt-4 inline-block px-4 py-1 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-bold uppercase tracking-widest">{t.readyShort}</span>
-                   ) : (
-                      <span className="mt-4 inline-block px-4 py-1 rounded-full bg-slate-800 text-slate-500 text-xs font-bold uppercase tracking-widest">{t.waitingShort}</span>
-                   )}
-                </div>
-             </div>
-
-             <div className="mt-12 pt-8 border-t border-slate-800 text-center">
-                {playerRole === 'HOST' ? (
-                   <div className="space-y-6">
-                      <p className="text-slate-400 text-sm uppercase font-bold tracking-widest">{t.progress}</p>
-                      <select onChange={(e) => {
-                        const chapter = CHAPTERS.find(c => c.id === Number(e.target.value));
-                        if (chapter) {
-                            setCurrentChapter(chapter);
-                            setChecksRemaining(CHECK_LIMIT_PER_CHAPTER);
-                            channelRef.current?.postMessage({ type: 'CHAPTER_SELECT', payload: { code: roomCode, chapterId: chapter.id } });
-                        }
-                      }} className="bg-slate-800 border border-slate-700 p-3 rounded-xl outline-none text-white w-full max-w-xs cursor-pointer hover:border-blue-500 transition-colors">
-                         {CHAPTERS.map(c => <option key={c.id} value={c.id}>{c.name[lang]}</option>)}
-                      </select>
-                      <button 
-                        disabled={!isReady || !opponent?.isOpponentReady} 
-                        onClick={startCompetition}
-                        className="block mx-auto px-12 py-4 bg-blue-600 disabled:opacity-30 rounded-2xl font-bold text-xl shadow-lg border-b-4 border-blue-800 hover:scale-105 active:scale-95 transition-transform"
-                      >
-                        {t.startRace}
-                      </button>
-                   </div>
-                ) : (
-                   <div className="animate-pulse text-slate-400 font-bold uppercase tracking-widest text-sm">{t.waitingForHost}</div>
-                )}
-             </div>
-          </div>
-        )}
 
         {(phase === GamePhase.MEMORY_PHASE || phase === GamePhase.ACTION_PHASE || phase === GamePhase.SUCCESS) && (
-          <div 
-            className="w-full min-h-screen flex flex-col items-center gap-6 relative"
-            style={gameMode === 'COMPETITIVE' ? {
-              backgroundImage: `linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.5)), url('/select-game.png')`,
-              backgroundSize: 'cover',
-              backgroundPosition: 'center',
-              backgroundRepeat: 'no-repeat',
-              backgroundAttachment: 'fixed'
-            } : {}}
+          <div
+            className="w-full flex flex-col items-center gap-6 relative"
+
           >
-            <div className="relative z-10 w-full flex flex-col items-center gap-6">
+            <div className="relative z-10 stage-frame rounded-[24px] flex flex-col">
               {/* Player Info Header */}
-              <div className="fixed top-20 left-6 z-40 glass px-6 py-3 rounded-2xl border border-blue-500/50 shadow-xl backdrop-blur-xl">
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{user?.username}</p>
-                <p className="text-base font-orbitron font-bold text-blue-400 leading-none">{t.stage} {currentLevel}</p>
-                <div className="flex gap-1 text-sm mt-2">
+              {/* Unified Top Bar for Game Phase */}
+              {/* Unified Top Bar for Game Phase */}
+              <div className="stage-topbar">
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={resetToMenu}
+                    className="w-12 h-12 flex items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 border border-blue-400/30 text-slate-50 hover:scale-105 active:scale-95 transition-all"
+                    aria-label={t.backToMenu}
+                  >
+                    🏠
+                  </button>
+                </div>
+
+                <div className="absolute left-1/2 transform -translate-x-1/2 flex flex-col items-center">
+                  <span className="text-[10px] text-slate-400 uppercase tracking-widest leading-none">{t.stage}</span>
+                  <span className="text-xl font-orbitron font-bold text-blue-400 leading-none">{currentLevel}</span>
+                </div>
+
+                <div className="flex items-center gap-1 bg-slate-900/70 px-3 py-1.5 rounded-xl border border-slate-700/60">
                   {Array.from({ length: INITIAL_LIVES }).map((_, i) => (
-                    <span key={i}>{i < lives ? '❤️' : '🖤'}</span>
+                    <span key={i} className={`text-lg transition-all ${i < lives ? 'opacity-100' : 'opacity-30 grayscale'}`}>❤️</span>
                   ))}
                 </div>
               </div>
+              <div className="stage-content flex flex-col items-center gap-6">
 
-              {gameMode === 'COMPETITIVE' && opponent && (
-                <div className="w-full max-w-2xl glass p-4 rounded-2xl border border-white/5 mb-4 flex items-center justify-between shadow-2xl">
-                   <div className="flex flex-col items-start gap-1">
-                      <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">{opponent.opponentName}</p>
-                      <div className="flex gap-1 text-sm">
-                         {Array.from({length: 3}).map((_, i) => <span key={i}>{i < opponent.opponentLives ? '❤️' : '🖤'}</span>)}
+                {showIntro ? (
+                  <div className="w-full flex flex-col items-center gap-6">
+                    <div className="w-full stage-section-title">
+                      <div>
+                        <div className="stage-stage-label">{lang === 'tr' ? `Aşama ${currentLevel}` : `Stage ${currentLevel}`}</div>
+                        <div className="stage-main-title">{currentChapter.name[lang]}</div>
                       </div>
-                   </div>
-                   <div className="flex-1 mx-8 relative h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
-                      <div 
-                        className="absolute left-0 top-0 h-full bg-gradient-to-r from-purple-600 to-pink-500 transition-all duration-700 ease-out" 
-                        style={{ width: `${(opponent.opponentLevel / 10) * 100}%` }}
-                      ></div>
-                   </div>
-                   <div className="text-right">
-                      <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">{t.stage} {opponent.opponentLevel}</p>
-                   </div>
-                </div>
-            )}
-
-            {showIntro ? (
-              <div className="w-full flex flex-col items-center gap-6 mt-6">
-                <div className="bg-slate-800/80 p-6 rounded-lg border border-cyan-500/50 max-w-md w-full text-center">
-                  <h2 className="text-xl font-bold text-white mb-3">{lang === 'tr' ? 'Nasıl Oynanır?' : 'How to Play?'}</h2>
-                  <ul className="text-slate-300 space-y-2 text-sm">
-                    <li>✓ {lang === 'tr' ? 'Dizilimi kısa sürede aklında tut' : 'Memorize the sequence quickly'}</li>
-                    <li>✓ {lang === 'tr' ? 'Seçeneklerden aynı sırayla diz' : 'Stack the same order from options'}</li>
-                    <li>✓ {lang === 'tr' ? 'Kontrol et ve doğruysa bitir' : 'Check and finish when correct'}</li>
-                    <li>✓ {lang === 'tr' ? 'Yanlış dizilim can harcar' : 'Wrong sequence costs a life'}</li>
-                    <li>✓ {lang === 'tr' ? 'Toplam 3 hakkınız var' : 'You have 3 lives in total'}</li>
-                    <li>✓ {lang === 'tr' ? 'Oyun 10 aşamadan oluşur' : 'The game has 10 stages'}</li>
-                  </ul>
-                </div>
-                <button
-                  onClick={handleStartIntro}
-                  className="px-12 py-4 bg-gradient-to-r from-green-600 to-green-500 hover:from-green-500 hover:to-green-400 text-white font-bold rounded-lg transition-all transform hover:scale-105 active:scale-95 shadow-lg"
-                >
-                  🎮 {lang === 'tr' ? 'OYNAY' : 'PLAY'}
-                </button>
-              </div>
-            ) : (
-              <>
-                <div className="glass px-6 py-3 rounded-2xl border-l-4 border-blue-500 max-w-lg text-center shadow-xl">
-                   <p className="text-base sm:text-lg font-bold italic text-slate-100">{aiMessage || (phase === GamePhase.MEMORY_PHASE ? t.memoryPrompt : t.actionPrompt)}</p>
-                </div>
-
-                <div className="flex flex-col md:flex-row gap-8 items-center md:items-start justify-center w-full min-h-[450px]">
-              {(phase === GamePhase.MEMORY_PHASE || phase === GamePhase.SUCCESS) && (
-                <div className="flex flex-col items-center gap-2 w-48 animate-drop">
-                  <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{t.targetStack}</h3>
-                  <div className="flex flex-col-reverse w-full min-h-[350px] bg-slate-800/50 rounded-2xl p-4 border-2 border-dashed border-slate-700">
-                    {targetStack.map((item, idx) => (
-                      <div key={idx} className={`${cubeBaseStyle} ${isNumber(item) && gameMode === 'SINGLE' && currentChapter.id === 2 ? 'number-cube--dark' : ''} ${COLOR_MAP[item]} ${cubeTextStyle}`}>{getItemLabel(item)}</div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {(phase === GamePhase.ACTION_PHASE || phase === GamePhase.SUCCESS) && (
-                <div className="flex flex-col items-center gap-2 w-64 animate-drop">
-                  <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">{t.yourStack}</h3>
-                  <div className="flex flex-col-reverse w-full min-h-[400px] bg-gradient-to-br from-purple-900/30 via-blue-900/30 to-cyan-900/30 rounded-3xl p-6 border-4 border-purple-500/30 shadow-[0_0_50px_rgba(168,85,247,0.2)] relative backdrop-blur-xl">
-                    {userStack.map((item, idx) => {
-                      const isValidated = !!validationResults && typeof validationResults[idx] === 'boolean';
-                      const isCorrect = isValidated && validationResults![idx] === true;
-                      const isWrong = isValidated && validationResults![idx] === false;
-
-                      const showGreen = isCorrect && lastValidationByCheck;
-                      const showRed = isWrong;
-
-                      return (
-                        <div
-                          key={idx}
-                          className={`${cubeBaseStyle} ${isNumber(item) && gameMode === 'SINGLE' && currentChapter.id === 2 ? 'number-cube--dark' : ''} ${COLOR_MAP[item]} ${cubeTextStyle} ${showRed ? 'animate-shake ring-4 ring-red-500/60' : ''} ${showGreen ? 'ring-4 ring-emerald-400/40 bg-emerald-900/5' : ''}`}
-                        >
-                          {getItemLabel(item)}
-
-                          {showRed && (
-                            <span className="absolute -right-9 w-8 h-8 rounded-full bg-red-600 text-white text-lg font-black flex items-center justify-center shadow-lg shadow-red-500/60 ring-2 ring-red-300/60">✕</span>
-                          )}
-
-                          {showGreen && (
-                            <span className="absolute -right-8 text-emerald-400 text-2xl font-bold">✓</span>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {phase === GamePhase.ACTION_PHASE && (
-                <div className="flex flex-col gap-4 w-full max-w-sm animate-drop">
-                  <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest text-center md:text-left">{t.options}</h3>
-                  <div className="flex flex-col gap-4">
-                  {currentChapter.isMixed && currentChapter.categories ? (
-                    <div className="flex flex-col gap-4">
-                       {currentChapter.categories.map((cat, catIdx) => (
-                         <div key={catIdx} className="bg-gradient-to-br from-slate-800/60 to-slate-900/60 backdrop-blur-xl p-4 rounded-2xl border-2 border-cyan-500/20 shadow-[0_8px_32px_rgba(0,0,0,0.3)] selection-panel">
-                           <div className="grid grid-cols-3 gap-3">
-                             {cat.map((item, idx) => (
-                               <button
-                                 key={idx}
-                                 onClick={() => handleSelectItem(item)}
-                                 aria-pressed={userStack.includes(item)}
-                                 className={`item-btn ${isNumber(item) && gameMode === 'SINGLE' && currentChapter.id === 2 ? 'item-btn--number' : ''} ${isSport(item) ? 'item-btn--sport' : ''} ${userStack.includes(item) ? 'item-btn--selected' : 'item-btn--idle'} ${COLOR_MAP[item]} ${cubeTextStyle}`}
-                               >
-                                 <span className="item-label">{getItemLabel(item)}</span>
-                               </button>
-                             ))}
-                           </div>
-                         </div>
-                       ))}
                     </div>
-                  ) : (
-                    <div className="grid grid-cols-3 gap-3 bg-gradient-to-br from-slate-800/60 to-slate-900/60 backdrop-blur-xl p-4 rounded-2xl border-2 border-cyan-500/20 shadow-[0_8px_32px_rgba(0,0,0,0.3)] selection-panel">
-                      {currentChapter.items.map((item, idx) => (
-                        <button
-                          key={idx}
-                          onClick={() => handleSelectItem(item)}
-                          aria-pressed={userStack.includes(item)}
-                          className={`item-btn ${isSport(item) ? 'item-btn--sport' : ''} ${userStack.includes(item) ? 'item-btn--selected' : 'item-btn--idle'} ${COLOR_MAP[item]} ${cubeTextStyle}`}
-                        >
-                          <span className="item-label">{getItemLabel(item)}</span>
-                        </button>
-                      ))}
-                    </div> 
+                    <div className="stage-panel max-w-md w-full text-center">
+                      <h2 className="text-xl font-bold text-white mb-3">{lang === 'tr' ? 'Nasıl Oynanır?' : 'How to Play?'}</h2>
+                      <ul className="text-slate-300 space-y-2 text-sm">
+                      <li>✓ {lang === 'tr' ? 'Dizilimi 7 sn içinde aklında tut' : 'Memorize the sequence in 7 seconds'}</li>
+                        <li>✓ {lang === 'tr' ? 'Seçeneklerden aynı sırayla diz' : 'Stack the same order from options'}</li>
+                        <li>✓ {lang === 'tr' ? 'Kontrol et ve doğruysa bitir' : 'Check and finish when correct'}</li>
+                        <li>✓ {lang === 'tr' ? 'Yanlış dizilim can harcar' : 'Wrong sequence costs a life'}</li>
+                        <li>✓ {lang === 'tr' ? 'Toplam 3 hakkınız var' : 'You have 3 lives in total'}</li>
+                        <li>✓ {lang === 'tr' ? 'Oyun 10 aşamadan oluşur' : 'The game has 10 stages'}</li>
+                        <li>✓ {lang === 'tr' ? 'Dizilim aşağıdan yukarıya doğru yapılır' : 'Stacking is done from bottom to top'}</li>
+                      </ul>
+                    </div>
+                    <button
+                      onClick={handleStartIntro}
+                      className="px-12 py-4 bg-gradient-to-r from-green-600 to-green-500 hover:from-green-500 hover:to-green-400 text-white font-bold rounded-lg transition-all transform hover:scale-105 active:scale-95 shadow-lg"
+                    >
+                      🎮 {lang === 'tr' ? 'OYNA' : 'PLAY'}
+                    </button>
+                  </div>
+                ) : (
+                <>
+                  {phase === GamePhase.MEMORY_PHASE && (
+                    <div className="px-4 py-2 rounded-full bg-slate-900/70 border border-cyan-400/40 text-cyan-200 font-bold text-sm">
+                      ⏱️ {lang === 'tr' ? `Gösterim geri sayım: ${timeLeft}s` : `Display countdown: ${timeLeft}s`}
+                    </div>
                   )}
-                  <div className="space-y-3">
-                    <button onClick={() => { setUserStack(prev => prev.slice(0, -1)); setValidationResults(null); }} className="w-full py-3 rounded-xl font-bold bg-gradient-to-r from-slate-700 to-slate-600 hover:from-slate-600 hover:to-slate-500 text-white border-2 border-slate-500/30 shadow-lg hover:shadow-xl transition-all hover:scale-105 active:scale-95 text-xs uppercase tracking-widest">{t.undo}</button>
-                    
-                    <div className="flex gap-3">
-                      <div className="flex-1">
-                        <button
-                          onClick={handleCheck}
-                          disabled={userStack.length === 0 || checksRemaining <= 0}
-                          className={`w-full py-4 px-3 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 disabled:opacity-40 disabled:cursor-not-allowed rounded-2xl font-extrabold text-base shadow-[0_8px_24px_rgba(6,182,212,0.4)] hover:shadow-[0_12px_32px_rgba(6,182,212,0.6)] border-2 border-cyan-300/30 transition-all active:scale-95 focus:ring-4 focus:ring-cyan-300/50`}
-                          aria-live="polite"
-                          aria-pressed="false"
-                          title={`${t.check} — ${checksRemaining}/${CHECK_LIMIT_PER_CHAPTER}`}
-                        >
-                          {t.check}
-                          <span className="ml-3 inline-block bg-cyan-900/50 text-xs font-mono px-2 py-1 rounded-xl text-white border border-cyan-400/30">{checksRemaining}/{CHECK_LIMIT_PER_CHAPTER}</span>
-                        </button>
-                      </div>
+                  <div className="glass px-6 py-3 rounded-2xl border-l-4 border-blue-500 max-w-lg text-center shadow-xl">
+                    <p className="text-base sm:text-lg font-bold italic text-slate-100">{aiMessage || (phase === GamePhase.MEMORY_PHASE ? t.memoryPrompt : t.actionPrompt)}</p>
+                  </div>
 
-                      <div className="flex-1">
-                        <button onClick={handleFinish} disabled={userStack.length === 0} className="w-full py-4 bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 disabled:opacity-40 disabled:cursor-not-allowed rounded-2xl font-bold text-lg shadow-[0_8px_24px_rgba(16,185,129,0.4)] hover:shadow-[0_12px_32px_rgba(16,185,129,0.6)] border-2 border-emerald-300/30 transition-all active:scale-95">{t.finish}</button>
-                      </div>
+                    <div className="flex flex-col md:flex-row gap-8 items-center md:items-start justify-center w-full min-h-[450px]">
+                      {(phase === GamePhase.MEMORY_PHASE || phase === GamePhase.SUCCESS) && (
+                        <div className="flex flex-col items-center gap-2 w-48 animate-drop">
+                          <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{t.targetStack}</h3>
+                          <div className="flex flex-col-reverse w-full min-h-[350px] bg-slate-800/50 rounded-2xl p-4 border-2 border-dashed border-slate-700">
+                            {targetStack.map((item, idx) => (
+                              <div key={idx} className={`${cubeBaseStyle} ${isNumber(item) && currentChapter.id === 2 ? 'number-cube--dark' : ''} ${COLOR_MAP[item]} ${cubeTextStyle}`}>{getItemLabel(item)}</div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {(phase === GamePhase.ACTION_PHASE || phase === GamePhase.SUCCESS) && (
+                        <div className="flex flex-col items-center gap-2 w-full max-w-[16rem] md:w-64 animate-drop">
+                          <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">{t.yourStack}</h3>
+                          <div className="flex flex-col-reverse w-full min-h-[350px] md:min-h-[400px] bg-gradient-to-br from-purple-900/30 via-blue-900/30 to-cyan-900/30 rounded-3xl p-4 md:p-6 border-4 border-purple-500/30 shadow-[0_0_50px_rgba(168,85,247,0.2)] relative backdrop-blur-xl">
+                            {userStack.map((item, idx) => {
+                              const isValidated = !!validationResults && typeof validationResults[idx] === 'boolean';
+                              const isCorrect = isValidated && validationResults![idx] === true;
+                              const isWrong = isValidated && validationResults![idx] === false;
+
+                              const showGreen = isCorrect && lastValidationByCheck;
+                              const showRed = isWrong;
+
+                              return (
+                                <div
+                                  key={idx}
+                                  className={`${cubeBaseStyle} ${isNumber(item) && currentChapter.id === 2 ? 'number-cube--dark' : ''} ${COLOR_MAP[item]} ${cubeTextStyle} ${showRed ? 'animate-shake ring-4 ring-red-500/60' : ''} ${showGreen ? 'ring-4 ring-emerald-400/40 bg-emerald-900/5' : ''}`}
+                                >
+                                  {getItemLabel(item)}
+
+                                  {showRed && (
+                                    <span className="absolute -right-9 w-8 h-8 rounded-full bg-red-600 text-white text-lg font-black flex items-center justify-center shadow-lg shadow-red-500/60 ring-2 ring-red-300/60">✕</span>
+                                  )}
+
+                                  {showGreen && (
+                                    <span className="absolute -right-8 text-emerald-400 text-2xl font-bold">✓</span>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {phase === GamePhase.ACTION_PHASE && (
+                        <div className="flex flex-col gap-4 w-full max-w-sm animate-drop">
+                          <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest text-center md:text-left">{t.options}</h3>
+                          <div className="flex flex-col gap-4">
+                            {currentChapter.isMixed && currentChapter.categories ? (
+                              <div className="flex flex-col gap-4">
+                                {currentChapter.categories.map((cat, catIdx) => (
+                                  <div key={catIdx} className="bg-gradient-to-br from-slate-800/60 to-slate-900/60 backdrop-blur-xl p-4 rounded-2xl border-2 border-cyan-500/20 shadow-[0_8px_32px_rgba(0,0,0,0.3)] selection-panel">
+                                    <div className="grid grid-cols-3 gap-3">
+                                      {cat.map((item, idx) => (
+                                        <button
+                                          key={idx}
+                                          onClick={() => handleSelectItem(item)}
+                                          aria-pressed={userStack.includes(item)}
+                                          className={`item-btn ${isNumber(item) && currentChapter.id === 2 ? 'item-btn--number' : ''} ${isSport(item) ? 'item-btn--sport' : ''} ${userStack.includes(item) ? 'item-btn--selected' : 'item-btn--idle'} ${COLOR_MAP[item]} ${cubeTextStyle}`}
+                                        >
+                                          <span className="item-label">{getItemLabel(item)}</span>
+                                        </button>
+                                      ))}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <div className="grid grid-cols-3 gap-3 bg-gradient-to-br from-slate-800/60 to-slate-900/60 backdrop-blur-xl p-4 rounded-2xl border-2 border-cyan-500/20 shadow-[0_8px_32px_rgba(0,0,0,0.3)] selection-panel">
+                                {currentChapter.items.map((item, idx) => (
+                                  <button
+                                    key={idx}
+                                    onClick={() => handleSelectItem(item)}
+                                    aria-pressed={userStack.includes(item)}
+                                    className={`item-btn ${isSport(item) ? 'item-btn--sport' : ''} ${userStack.includes(item) ? 'item-btn--selected' : 'item-btn--idle'} ${COLOR_MAP[item]} ${cubeTextStyle}`}
+                                  >
+                                    <span className="item-label">{getItemLabel(item)}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                            <div className="space-y-3">
+                              <button onClick={() => { setUserStack(prev => prev.slice(0, -1)); setValidationResults(null); }} className="w-full py-3 rounded-xl font-bold bg-gradient-to-r from-slate-700 to-slate-600 hover:from-slate-600 hover:to-slate-500 text-white border-2 border-slate-500/30 shadow-lg hover:shadow-xl transition-all hover:scale-105 active:scale-95 text-xs uppercase tracking-widest">{t.undo}</button>
+
+                              <div className="flex gap-3">
+                                <div className="flex-1">
+                                  <button
+                                    onClick={handleCheck}
+                                    disabled={userStack.length === 0 || checksRemaining <= 0}
+                                    className={`w-full py-4 px-3 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 disabled:opacity-40 disabled:cursor-not-allowed rounded-2xl font-extrabold text-base shadow-[0_8px_24px_rgba(6,182,212,0.4)] hover:shadow-[0_12px_32px_rgba(6,182,212,0.6)] border-2 border-cyan-300/30 transition-all active:scale-95 focus:ring-4 focus:ring-cyan-300/50`}
+                                    aria-live="polite"
+                                    aria-pressed="false"
+                                    title={`${t.check} — ${checksRemaining}/${CHECK_LIMIT_PER_CHAPTER}`}
+                                  >
+                                    {t.check}
+                                    <span className="ml-3 inline-block bg-cyan-900/50 text-xs font-mono px-2 py-1 rounded-xl text-white border border-cyan-400/30">{checksRemaining}/{CHECK_LIMIT_PER_CHAPTER}</span>
+                                  </button>
+                                </div>
+
+                                <div className="flex-1">
+                                  <button onClick={handleFinish} disabled={userStack.length === 0} className="w-full py-4 bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 disabled:opacity-40 disabled:cursor-not-allowed rounded-2xl font-bold text-lg shadow-[0_8px_24px_rgba(16,185,129,0.4)] hover:shadow-[0_12px_32px_rgba(16,185,129,0.6)] border-2 border-emerald-300/30 transition-all active:scale-95">{t.finish}</button>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  </div>
-                  </div>
-                </div>
-              )}
-            </div>
 
-            {phase === GamePhase.SUCCESS && (
-               <div className="mt-8 animate-drop">
-                <button onClick={() => startLevel(currentChapter, currentLevel, undefined, false)} className="px-12 py-5 bg-blue-600 hover:bg-blue-500 rounded-2xl font-bold text-2xl animate-bounce shadow-xl border-b-4 border-blue-800">{t.nextStage} →</button>
-               </div>
-            )}
-              </>
-            )}
+                    {phase === GamePhase.SUCCESS && (
+                      <div className="mt-8 animate-drop">
+                        <button onClick={() => startLevel(currentChapter, currentLevel, undefined, false)} className="px-12 py-5 bg-blue-600 hover:bg-blue-500 rounded-2xl font-bold text-2xl animate-bounce shadow-xl border-b-4 border-blue-800">{t.nextStage} →</button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -1330,71 +901,39 @@ const App: React.FC = () => {
         {phase === GamePhase.CHAPTER_COMPLETE && (
           <div className="glass p-12 rounded-3xl text-center max-w-2xl w-full border-t-4 border-emerald-500 shadow-2xl animate-drop">
             <div className="space-y-8">
-               <div className="text-8xl mb-4">🎉</div>
-               <h2 className="text-5xl font-orbitron font-bold tracking-tighter text-emerald-400">
-                  {t.chapterCompleted}
-               </h2>
-               
-               <div className="bg-emerald-500/10 p-6 rounded-2xl border border-emerald-500/20">
-                 <p className="text-slate-300 text-lg font-bold">{currentChapter.name[lang]}</p>
-                 <p className="text-slate-500 text-sm mt-2">{t.chapter} {currentChapter.id}</p>
-               </div>
+              <div className="text-8xl mb-4">🎉</div>
+              <h2 className="text-5xl font-orbitron font-bold tracking-tighter text-emerald-400">
+                {t.chapterCompleted}
+              </h2>
 
-               <button 
-                 onClick={() => {
-                   setCurrentLevel(1);
-                   setLives(INITIAL_LIVES);
-                   setUserStack([]);
-                   setUser(storageService.getUser());
-                   setPhase(GamePhase.LOBBY);
-                 }} 
-                 className="w-full bg-emerald-600 hover:bg-emerald-500 p-5 rounded-2xl font-bold text-xl shadow-lg border-b-4 border-emerald-800 hover:scale-105 active:scale-95 transition-transform"
-               >
-                 {t.nextChapter} →
-               </button>
+              <div className="bg-emerald-500/10 p-6 rounded-2xl border border-emerald-500/20">
+                <p className="text-slate-300 text-lg font-bold">{currentChapter.name[lang]}</p>
+                <p className="text-slate-500 text-sm mt-2">{t.chapter} {currentChapter.id}</p>
+              </div>
+
+              <button
+                onClick={() => {
+                  setCurrentLevel(1);
+                  setLives(INITIAL_LIVES);
+                  setUserStack([]);
+                  setUser(storageService.getUser());
+                  setPhase(GamePhase.LOBBY);
+                }}
+                className="w-full bg-emerald-600 hover:bg-emerald-500 p-5 rounded-2xl font-bold text-xl shadow-lg border-b-4 border-emerald-800 hover:scale-105 active:scale-95 transition-transform"
+              >
+                {t.nextChapter} →
+              </button>
             </div>
           </div>
         )}
 
-        {phase === GamePhase.COMPETITION_RESULT && (
-           <div className="glass p-12 rounded-3xl text-center max-w-2xl w-full border-t-4 border-blue-500 shadow-2xl animate-drop">
-              {(() => {
-                const myStages = currentLevel;
-                const opStages = opponent?.opponentLevel || 0;
-                // Win priority: Stages
-                const isWinner = myStages > opStages;
-                const isDraw = myStages === opStages;
 
-                return (
-                  <div className="space-y-8">
-                     <div className="text-8xl mb-4">{isWinner ? '👑' : isDraw ? '🤝' : '💀'}</div>
-                     <h2 className={`text-5xl font-orbitron font-bold tracking-tighter ${isWinner ? 'text-emerald-400' : isDraw ? 'text-blue-400' : 'text-red-500'}`}>
-                        {isWinner ? t.victory : isDraw ? t.draw : t.defeat}
-                     </h2>
-                     
-                     <div className="grid grid-cols-2 gap-8 py-8 border-y border-slate-800">
-                        <div className="bg-blue-500/5 p-4 rounded-2xl border border-blue-500/10">
-                           <p className="text-slate-500 text-[10px] uppercase font-bold tracking-widest mb-1">{user?.username}</p>
-                           <p className="text-xs text-slate-400 font-bold">{t.stage} {currentLevel}</p>
-                        </div>
-                        <div className="bg-purple-500/5 p-4 rounded-2xl border border-purple-500/10">
-                           <p className="text-slate-500 text-[10px] uppercase font-bold tracking-widest mb-1">{opponent?.opponentName}</p>
-                           <p className="text-xs text-slate-400 font-bold">{t.stage} {opponent?.opponentLevel}</p>
-                        </div>
-                     </div>
-
-                     <button onClick={resetToMenu} className="w-full bg-blue-600 hover:bg-blue-500 p-5 rounded-2xl font-bold text-xl shadow-lg border-b-4 border-blue-800 hover:scale-105 active:scale-95 transition-transform">{t.backToMenu}</button>
-                  </div>
-                );
-              })()}
-           </div>
-        )}
 
         {phase === GamePhase.GAMEOVER && (
-           <div className="glass p-12 rounded-3xl text-center max-w-md w-full border-t-4 border-red-500 shadow-2xl animate-drop">
-              <h2 className="text-5xl font-orbitron font-bold text-red-500 mb-4 tracking-tighter">{t.gameOver}</h2>
-              <button onClick={resetToMenu} className="w-full bg-blue-600 hover:bg-blue-500 p-5 rounded-2xl font-bold text-xl shadow-lg border-b-4 border-blue-800 hover:scale-105 active:scale-95 transition-transform">{t.backToMenu}</button>
-           </div>
+          <div className="glass p-12 rounded-3xl text-center max-w-md w-full border-t-4 border-red-500 shadow-2xl animate-drop">
+            <h2 className="text-5xl font-orbitron font-bold text-red-500 mb-4 tracking-tighter">{t.gameOver}</h2>
+            <button onClick={resetToMenu} className="w-full bg-blue-600 hover:bg-blue-500 p-5 rounded-2xl font-bold text-xl shadow-lg border-b-4 border-blue-800 hover:scale-105 active:scale-95 transition-transform">{t.backToMenu}</button>
+          </div>
         )}
       </div>
 
@@ -1737,9 +1276,9 @@ const ChapterCard = ({ chapter, user, onClick, lang, t }: any) => {
     { bg: 'bg-rose-600/15', border: 'border-rose-500/40', text: 'text-rose-300', hover: 'hover:bg-rose-600/25 hover:border-rose-500/60' }
   ];
   const colors = chapterColors[chapter.id % chapterColors.length];
-  
+
   return (
-    <button 
+    <button
       onClick={onClick}
       className={`relative overflow-hidden p-5 rounded-2xl border transition-all transform duration-300 group ${colors.bg} ${colors.border} ${colors.hover} hover:scale-105 shadow-lg hover:shadow-xl active:scale-95 cursor-pointer backdrop-blur-sm`}
     >

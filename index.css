@@ -72,3 +72,83 @@ body { margin: 0; background: var(--bg); color: var(--fg); }
   animation: drop 0.5s ease-out;
 }
 
+/* Unified stage shell for centered mobile-like game screens */
+.stage-frame {
+  width: min(100%, 430px);
+  margin: 0 auto;
+  height: fit-content;
+  min-height: 0;
+  max-height: calc(100vh - 2rem);
+  border: 1px solid rgba(64, 86, 110, 0.7);
+  background: rgba(15, 28, 47, 0.82);
+  backdrop-filter: blur(8px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  position: relative;
+  box-shadow: 0 24px 70px rgba(2, 6, 23, 0.65);
+}
+
+.stage-topbar {
+  height: 86px;
+  border-bottom: 1px solid rgba(97, 128, 168, 0.35);
+  background: linear-gradient(180deg, rgba(20, 35, 62, 0.92) 0%, rgba(28, 39, 71, 0.85) 100%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  position: relative;
+  z-index: 40;
+}
+
+.stage-content {
+  padding: 18px 16px 20px;
+}
+
+.stage-panel {
+  background: rgba(17, 36, 63, 0.66);
+  border: 1px solid rgba(44, 219, 229, 0.42);
+  border-radius: 14px;
+  padding: 18px 16px;
+}
+
+.stage-section-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.stage-section-title::before {
+  content: "";
+  width: 4px;
+  height: 36px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #3ff1d4 0%, #1dd6ff 100%);
+}
+
+.stage-stage-label {
+  color: #58e8cb;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  font-size: 0.95rem;
+  text-transform: uppercase;
+}
+
+.stage-main-title {
+  color: #47e8dc;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  font-size: 2rem;
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+
+@media (max-width: 640px) {
+  .stage-frame {
+    width: min(100%, 390px);
+    max-height: calc(100vh - 1rem);
+  }
+  .stage-main-title {
+    font-size: 1.6rem;
+  }
+}

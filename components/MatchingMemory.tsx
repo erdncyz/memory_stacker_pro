@@ -15,7 +15,7 @@ export interface MatchingMemoryProps {
   stageNo: number;
   chapterId?: number;
   transitionMessage?: string;
-  hideIntroHomeButton?: boolean;
+
   onBack?: () => void;
   onHome?: () => void;
 }
@@ -36,7 +36,7 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
   stageNo,
   chapterId,
   transitionMessage,
-  hideIntroHomeButton,
+
   onBack,
   onHome
 }) => {
@@ -297,14 +297,14 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
           }
         } else {
           setMessage('✗ Yanlış eşleştirme!');
-          
+
           // Decrease wrong attempts
           const newWrongAttempts = wrongAttempts - 1;
           setWrongAttempts(newWrongAttempts);
-          
+
           // Get all currently matched cards
           const matchedCardIds = cards.filter(c => c.isMatched).map(c => c.id);
-          
+
           // After mismatch, close newly selected cards AND all previously matched cards
           setTimeout(() => {
             // If no more attempts left, show game over modal
@@ -364,7 +364,7 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
   const handleRetry = () => {
     // Set resetting flag to hide all content immediately
     setIsResetting(true);
-    
+
     // Reset all states
     setWrongAttempts(3);
     setShowIntro(true);
@@ -377,10 +377,10 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
     setFoundTargets([]);
     setIsProcessing(false);
     setShowGameOverModal(false);
-    
+
     // Call onComplete immediately to reset to stage 1
     onComplete(false, true);
-    
+
     // Reset the flag after a brief moment
     setTimeout(() => {
       setIsResetting(false);
@@ -417,15 +417,15 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
   const maxCardSize = isFindMode ? 160 : 120;
   const cardSize = Math.max(36, Math.min(maxCardSize, Math.floor(rawCardSize)));
   const cardFontSize = Math.max(18, Math.min(64, Math.floor(cardSize * (isFindMode ? 0.7 : 0.6))));
-  const shouldHideIntroHomeButton = Boolean(hideIntroHomeButton);
+
   return (
     <div className="relative flex flex-col items-center justify-center min-h-screen bg-gradient-to-br from-purple-900 via-blue-900 to-cyan-900 p-4 overflow-hidden">
       {/* Background Image */}
       <div className="fixed inset-0 z-0 pointer-events-none">
         <div className="absolute inset-0 bg-gradient-to-br from-purple-900/80 via-blue-900/80 to-cyan-900/80" aria-hidden="true" />
-        <div 
+        <div
           className="absolute inset-0 bg-[url('/single-player.png')] bg-cover bg-center opacity-20"
-          aria-hidden="true" 
+          aria-hidden="true"
         />
         {/* Animated bubbles for playful effect */}
         <div className="absolute inset-0 overflow-hidden">
@@ -435,54 +435,38 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
         </div>
       </div>
 
-      {/* Navigation Buttons */}
-      <div className="fixed top-4 left-4 z-50 flex gap-2">
-        <button
-          onClick={onHome}
-          title={lang === 'tr' ? 'Ana Sayfa' : 'Home'}
-          className="w-12 h-12 flex items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 border border-blue-400/30 hover:from-blue-500 hover:to-blue-600 transition-all hover:scale-110 active:scale-95 shadow-lg shadow-blue-500/30 backdrop-blur-sm text-xl"
-        >
-          🏠
-        </button>
-        <button
-          onClick={onBack}
-          title={lang === 'tr' ? 'Geri Dön' : 'Go Back'}
-          className="w-12 h-12 flex items-center justify-center rounded-xl bg-gradient-to-br from-purple-600 to-purple-700 border border-purple-400/30 hover:from-purple-500 hover:to-purple-600 transition-all hover:scale-110 active:scale-95 shadow-lg shadow-purple-500/30 backdrop-blur-sm text-2xl font-bold text-white"
-        >
-          ←
-        </button>
-      </div>
+      <div className="relative z-10 stage-frame rounded-[24px]">
+        <div className="stage-topbar">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={onHome}
+              className="w-12 h-12 flex items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 border border-blue-400/30 text-slate-50 hover:scale-105 active:scale-95 transition-all"
+              aria-label={lang === 'tr' ? 'Ana Sayfa' : 'Home'}
+            >
+              🏠
+            </button>
+            <button
+              onClick={onBack}
+              className="w-12 h-12 flex items-center justify-center rounded-xl bg-gradient-to-br from-purple-600 to-purple-700 border border-purple-400/30 text-white hover:scale-105 active:scale-95 transition-all font-bold text-2xl"
+              aria-label={lang === 'tr' ? 'Geri' : 'Back'}
+            >
+              ←
+            </button>
+          </div>
 
-      {/* Wrong Attempts Display - Modern Card */}
-      <div className="fixed top-4 right-72 z-50">
-        <div className="bg-slate-900/80 px-6 py-4 rounded-2xl border-2 border-red-500/50 shadow-2xl backdrop-blur-md hover:border-red-400/70 transition-all duration-300">
-          <p className="text-[10px] font-bold text-red-300 uppercase tracking-widest mb-3 text-center">{lang === 'tr' ? 'Hak' : 'Attempts'}</p>
-          <div className="flex gap-2 justify-center items-center">
+          <div className="absolute left-1/2 transform -translate-x-1/2 flex flex-col items-center">
+            <span className="text-[10px] text-slate-400 uppercase tracking-widest leading-none">{lang === 'tr' ? 'Aşama' : 'Stage'}</span>
+            <span className="text-xl font-orbitron font-bold text-cyan-300 leading-none">{stageNo}</span>
+          </div>
+
+          <div className="flex items-center gap-1 bg-slate-900/70 px-3 py-1.5 rounded-xl border border-slate-700/60">
             {[...Array(3)].map((_, i) => (
-              <div
-                key={i}
-                className={`transition-all duration-300 transform ${
-                  i < wrongAttempts
-                    ? 'scale-100'
-                    : 'scale-75 opacity-40'
-                }`}
-              >
-                <div
-                  className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-xl ${
-                    i < wrongAttempts
-                      ? 'bg-gradient-to-br from-red-500 to-red-600 text-white shadow-lg shadow-red-500/70 border-2 border-red-300/50'
-                      : 'bg-slate-700 text-slate-500 border-2 border-slate-600/30'
-                  }`}
-                >
-                  ❤️
-                </div>
-              </div>
+              <span key={i} className={`text-lg transition-all ${i < (3 - wrongAttempts) ? 'opacity-100' : 'opacity-30 grayscale'}`}>❤️</span>
             ))}
           </div>
         </div>
-      </div>
-      
-      <div className="relative z-10 w-full max-w-4xl">
+
+        <div className="stage-content">
         {/* Show white screen during reset to hide old content */}
         {isResetting && (
           <div className="fixed inset-0 bg-gradient-to-br from-purple-900 via-blue-900 to-cyan-900 z-[150] flex items-center justify-center">
@@ -491,28 +475,18 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
             </div>
           </div>
         )}
-        
-        {/* Header */}
-        <div className="mb-8 text-center">
-          <div className="text-4xl font-bold text-white mb-2">
-            {lang === 'tr' ? `Aşama ${stageNo}` : `Stage ${stageNo}`}
-          </div>
-          <div className="text-xl text-cyan-400 font-semibold">
-            {lang === 'tr' ? 'Eşleştirme Oyunu' : 'Matching Game'}
+
+        <div className="stage-section-title">
+          <div>
+            <div className="stage-stage-label">{lang === 'tr' ? `Aşama ${stageNo}` : `Stage ${stageNo}`}</div>
+            <div className="stage-main-title">{lang === 'tr' ? 'Eşleştirme Oyunu' : 'Matching Game'}</div>
           </div>
         </div>
 
         {showIntro && (
           <div className="flex flex-col items-center gap-4">
-            {!shouldHideIntroHomeButton && (
-              <button
-                onClick={() => onHome?.()}
-                className="w-full max-w-md px-6 py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg transition-all shadow-lg"
-              >
-                {lang === 'tr' ? 'ANA SAYFAYA DÖN' : 'BACK TO HOME'}
-              </button>
-            )}
-            <div className="bg-slate-800/80 p-6 rounded-lg border border-cyan-500/50 max-w-md mx-auto w-full">
+
+            <div className="stage-panel max-w-md mx-auto w-full">
               <h2 className="text-xl font-bold text-white mb-3">{lang === 'tr' ? 'Nasıl Oynanır?' : 'How to Play?'}</h2>
               <ul className="text-slate-300 space-y-2 text-sm">
                 <li>✓ {lang === 'tr' ? 'Kartlar kısa süre açık kalır' : 'Cards are shown briefly'}</li>
@@ -526,7 +500,7 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
               onClick={handleStart}
               className="px-12 py-4 bg-gradient-to-r from-green-600 to-green-500 hover:from-green-500 hover:to-green-400 text-white font-bold rounded-lg transition-all transform hover:scale-105 active:scale-95 shadow-lg"
             >
-              🎮 {lang === 'tr' ? 'OYNAY' : 'PLAY'}
+              🎮 {lang === 'tr' ? 'OYNA' : 'PLAY'}
             </button>
           </div>
         )}
@@ -574,7 +548,7 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
             )}
 
             {/* Cards Grid */}
-            <div 
+            <div
               className="grid mb-6"
               style={{
                 gridTemplateColumns: `repeat(${gridCols}, ${cardSize}px)`,
@@ -590,13 +564,12 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
                   onClick={() => handleCardClick(card.id)}
                   disabled={phase === 'show' || card.isMatched || isProcessing}
                   style={{ width: `${cardSize}px`, height: `${cardSize}px`, fontSize: `${cardFontSize}px` }}
-                  className={`rounded-2xl font-bold transition-all duration-300 transform hover:scale-110 disabled:cursor-not-allowed flex items-center justify-center border-4 ${
-                    card.isMatched
-                      ? 'bg-gradient-to-br from-emerald-400 via-green-500 to-teal-600 border-emerald-300 text-white opacity-80 scale-95 shadow-[0_8px_32px_rgba(16,185,129,0.5)] animate-pulse'
-                      : card.isRevealed
+                  className={`rounded-2xl font-bold transition-all duration-300 transform hover:scale-110 disabled:cursor-not-allowed flex items-center justify-center border-4 ${card.isMatched
+                    ? 'bg-gradient-to-br from-emerald-400 via-green-500 to-teal-600 border-emerald-300 text-white opacity-80 scale-95 shadow-[0_8px_32px_rgba(16,185,129,0.5)] animate-pulse'
+                    : card.isRevealed
                       ? 'bg-gradient-to-br from-pink-400 via-purple-400 to-indigo-500 border-pink-300 text-white shadow-[0_8px_32px_rgba(236,72,153,0.6)] scale-105'
                       : 'bg-gradient-to-br from-blue-400 via-cyan-400 to-teal-400 border-blue-300 text-white hover:from-blue-500 hover:via-cyan-500 hover:to-teal-500 shadow-[0_8px_24px_rgba(56,189,248,0.5)] hover:shadow-[0_12px_36px_rgba(56,189,248,0.7)]'
-                  }`}
+                    }`}
                 >
                   {card.isRevealed || card.isMatched ? card.item.emoji : '?'}
                 </button>
@@ -606,6 +579,7 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
           </>
         )}
 
+        </div>
       </div>
 
       {/* Next Phase Button - Fixed at bottom */}
@@ -626,13 +600,13 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
           <div className="relative max-w-lg w-full mx-4 animate-drop">
             {/* Glow effect */}
             <div className="absolute inset-0 bg-gradient-to-r from-red-500/30 via-pink-500/30 to-purple-500/30 rounded-[2.5rem] blur-2xl"></div>
-            
+
             {/* Main card with glassmorphism */}
-            <div className="relative bg-white/10 backdrop-blur-2xl rounded-[2.5rem] p-10 border border-white/20 shadow-[0_8px_32px_0_rgba(0,0,0,0.37)]">
+            <div className="relative bg-white/10 backdrop-blur-2xl rounded-[2.5rem] p-6 md:p-10 border border-white/20 shadow-[0_8px_32px_0_rgba(0,0,0,0.37)]">
               {/* Decorative circles */}
               <div className="absolute -top-12 -right-12 w-32 h-32 bg-gradient-to-br from-pink-400/30 to-red-400/30 rounded-full blur-3xl"></div>
               <div className="absolute -bottom-12 -left-12 w-32 h-32 bg-gradient-to-br from-purple-400/30 to-blue-400/30 rounded-full blur-3xl"></div>
-              
+
               <div className="text-center mb-10">
                 {/* Icon container */}
                 <div className="mb-6 relative inline-block">
@@ -641,25 +615,25 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
                     <span className="text-6xl">💔</span>
                   </div>
                 </div>
-                
-                <h2 className="text-5xl font-black mb-4 bg-gradient-to-r from-red-300 via-pink-300 to-purple-300 bg-clip-text text-transparent drop-shadow-lg">
+
+                <h2 className="text-3xl md:text-5xl font-black mb-4 bg-gradient-to-r from-red-300 via-pink-300 to-purple-300 bg-clip-text text-transparent drop-shadow-lg">
                   {lang === 'tr' ? 'Üzgünüz!' : 'Sorry!'}
                 </h2>
-                
+
                 <div className="space-y-3 mb-8">
                   <p className="text-2xl font-semibold text-white/90">
-                    {lang === 'tr' 
-                      ? 'Tüm haklarınız bitti' 
+                    {lang === 'tr'
+                      ? 'Tüm haklarınız bitti'
                       : 'You ran out of attempts'}
                   </p>
                   <p className="text-lg text-white/70">
-                    {lang === 'tr' 
-                      ? 'Pes etme! Tekrar denemeye hazır mısın?' 
+                    {lang === 'tr'
+                      ? 'Pes etme! Tekrar denemeye hazır mısın?'
                       : 'Don\'t give up! Ready to try again?'}
                   </p>
                 </div>
               </div>
-              
+
               <div className="flex flex-col gap-4">
                 {/* Primary action button */}
                 <button
@@ -671,7 +645,7 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
                     <span>{lang === 'tr' ? 'Yeniden Dene' : 'Try Again'}</span>
                   </span>
                 </button>
-                
+
                 {/* Secondary action button */}
                 <button
                   onClick={() => onBack?.()}
