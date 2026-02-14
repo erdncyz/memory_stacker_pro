@@ -175,6 +175,7 @@ const App: React.FC = () => {
   const [isMatchingGameActive, setIsMatchingGameActive] = useState<boolean>(false);
   const [matchingTransitionMessage, setMatchingTransitionMessage] = useState<string>("");
   const [isPathFollowingActive, setIsPathFollowingActive] = useState<boolean>(false);
+  const [pathRetryToken, setPathRetryToken] = useState<number>(0);
 
   // UI State
   const [lastValidationByCheck, setLastValidationByCheck] = useState<boolean>(false);
@@ -199,6 +200,8 @@ const App: React.FC = () => {
   const isNumber = (item: string) => /^\d+$/.test(item);
 
   const startLevel = useCallback((chapter: Chapter, levelNum: number, seed?: string[], showIntroScreen: boolean = true) => {
+    setChecksRemaining(CHECK_LIMIT_PER_CHAPTER);
+
     // Handle path following game
     if (chapter.isPathFollowing) {
       setCurrentLevel(levelNum);
@@ -243,7 +246,6 @@ const App: React.FC = () => {
     setTargetStack(newStack);
     setUserStack([]);
     setValidationResults(null);
-    setChecksRemaining(CHECK_LIMIT_PER_CHAPTER);
     setPhase(GamePhase.MEMORY_PHASE);
     setTimeLeft(config.viewTime);
     setAiMessage(`${t.chapter} ${chapter.id} - ${t.stage} ${levelNum}: ${t.memoryPrompt}`);
@@ -267,9 +269,8 @@ const App: React.FC = () => {
       timerRef.current = setTimeout(() => setTimeLeft(prev => prev - 1), 1000);
     } else if (timeLeft === 0) {
       if (phase === GamePhase.MEMORY_PHASE) {
-        const config = getLevelConfig(currentChapter.id, currentLevel);
         setPhase(GamePhase.ACTION_PHASE);
-        setTimeLeft(config.actionTime);
+        setTimeLeft(15);
         setAiMessage(t.actionPrompt);
       } else if (phase === GamePhase.ACTION_PHASE) {
         handleFinish();
@@ -326,22 +327,19 @@ const App: React.FC = () => {
         setValidationResults(userStack.map((item, idx) => item === targetStack[idx]));
         setTimeout(() => {
           setValidationResults(null);
-          startLevel(currentChapter, currentLevel);
+          startLevel(currentChapter, currentLevel, undefined, false);
         }, 1500);
       } else {
-
         setAiMessage(t.noLives);
         setTimeout(() => {
-          setLives(INITIAL_LIVES);
-          setCurrentLevel(1);
-          startLevel(currentChapter, 1);
-        }, 2000);
+          setPhase(GamePhase.GAMEOVER);
+        }, 800);
       }
     }
   }
 
 
-  const handleMatchingGameComplete = (success: boolean, resetToStage1?: boolean) => {
+  const handleMatchingGameComplete = (success: boolean, _resetToStage1?: boolean) => {
     if (success) {
       audioService.playSuccess();
       // Matching game has 10 stages
@@ -368,31 +366,18 @@ const App: React.FC = () => {
     } else {
       audioService.playError();
 
-      // If resetToStage1 is true, go back to stage 1
-      if (resetToStage1) {
-        setMatchingTransitionMessage(lang === 'tr' ? '3 hakkın bitti! 1. aşamaya dönüyorsun...' : 'No attempts left! Going back to Stage 1...');
+      const newLives = lives - 1;
+      setLives(newLives);
+      if (newLives > 0) {
         setTimeout(() => {
-          setCurrentLevel(1);
-          setLives(INITIAL_LIVES);
-          startLevel(currentChapter, 1);
-          setMatchingTransitionMessage("");
-        }, 2000);
+          startLevel(currentChapter, currentLevel);
+        }, 800);
       } else {
-        const newLives = lives - 1;
-        setLives(newLives);
-        if (newLives > 0) {
-          setTimeout(() => {
-            startLevel(currentChapter, currentLevel);
-          }, 1500);
-        } else {
-          setAiMessage(t.noLives);
-          setTimeout(() => {
-            setLives(INITIAL_LIVES);
-            setCurrentLevel(1);
-            setMatchingTransitionMessage("");
-            startLevel(currentChapter, 1);
-          }, 2000);
-        }
+        setMatchingTransitionMessage("");
+        setTimeout(() => {
+          setIsMatchingGameActive(false);
+          setPhase(GamePhase.GAMEOVER);
+        }, 800);
       }
     }
   };
@@ -425,6 +410,7 @@ const App: React.FC = () => {
   const resetToMenu = () => {
     setPhase(GamePhase.LOBBY);
     setLives(INITIAL_LIVES);
+    setChecksRemaining(CHECK_LIMIT_PER_CHAPTER);
     setCurrentLevel(1);
   };
 
@@ -465,15 +451,13 @@ const App: React.FC = () => {
       setLives(newLives);
       if (newLives > 0) {
         setTimeout(() => {
-          startLevel(currentChapter, currentLevel);
-        }, 1500);
+          setPathRetryToken(prev => prev + 1);
+        }, 800);
       } else {
         setTimeout(() => {
-          setLives(INITIAL_LIVES);
-          setCurrentLevel(1);
           setIsPathFollowingActive(false);
-          startLevel(currentChapter, 1);
-        }, 2000);
+          setPhase(GamePhase.GAMEOVER);
+        }, 800);
       }
     }
   };
@@ -492,10 +476,20 @@ const App: React.FC = () => {
   const handleChapterSelect = (chapter: Chapter) => {
     setCurrentChapter(chapter);
     setCurrentLevel(1);
+    setLives(INITIAL_LIVES);
     setChecksRemaining(CHECK_LIMIT_PER_CHAPTER);
     // İlerleme durumunu kaydet
     storageService.saveProgress(chapter.id, 1);
     startLevel(chapter, 1);
+  };
+
+  const handleReplayFromStart = () => {
+    setLives(INITIAL_LIVES);
+    setChecksRemaining(CHECK_LIMIT_PER_CHAPTER);
+    setCurrentLevel(1);
+    setIsMatchingGameActive(false);
+    setIsPathFollowingActive(false);
+    startLevel(currentChapter, 1, undefined, true);
   };
 
   // updated: larger hit target, stronger weight and subtle elevation for better readability
@@ -513,6 +507,7 @@ const App: React.FC = () => {
         onComplete={handleMatchingGameComplete}
         lang={lang}
         stageNo={currentLevel}
+        lives={lives}
         chapterId={currentChapter.id}
         transitionMessage={matchingTransitionMessage}
 
@@ -530,6 +525,7 @@ const App: React.FC = () => {
         onComplete={handlePathFollowingComplete}
         lang={lang}
         lives={lives}
+        restartToken={pathRetryToken}
         onBack={handleBackFromPathFollowing}
         onHome={handleHomeFromPathFollowing}
       />
@@ -542,7 +538,7 @@ const App: React.FC = () => {
   const singlePlayerBgOpacity = isChapterOneScreen ? 'opacity-40' : 'opacity-100';
 
   return (
-    <div className={`relative z-10 min-h-screen ${phase === GamePhase.LOGIN ? 'bg-white' : 'bg-slate-900'} flex flex-col items-center justify-center p-4`}>
+    <div className={`relative z-10 min-h-[100dvh] ${phase === GamePhase.LOGIN ? 'bg-white' : 'bg-slate-900'} flex flex-col items-center ${(phase === GamePhase.LOGIN || phase === GamePhase.GAMEOVER || phase === GamePhase.CHAPTER_COMPLETE) ? 'justify-center' : 'justify-start'} p-2 sm:p-4 overflow-x-hidden`}>
 
       {/* full-viewport hero background for the LOGIN screen */}
       {phase === GamePhase.LOGIN && (
@@ -620,9 +616,9 @@ const App: React.FC = () => {
 
       {/* Unified Top Bar for Lobby */}
       {phase === GamePhase.LOBBY && (
-        <div className="fixed top-0 left-0 w-full z-50 bg-[#3C3063] backdrop-blur-md border-b border-white/5 px-4 py-3 flex justify-between items-center shadow-lg">
+        <div className="fixed top-0 left-0 w-full z-50 bg-[#3C3063] backdrop-blur-md border-b border-white/5 px-3 sm:px-4 py-2 sm:py-3 flex justify-between items-center shadow-lg" style={{ paddingTop: 'calc(8px + env(safe-area-inset-top, 0px))', paddingLeft: 'max(12px, env(safe-area-inset-left, 0px))', paddingRight: 'max(12px, env(safe-area-inset-right, 0px))' }}>
           <div className="flex items-center gap-2">
-            <img src="/logo.png" alt="Memory Stacker Logo" className="h-16 w-auto object-contain origin-left scale-125" />
+            <img src="/logo.png" alt="Memory Stacker Logo" className="h-12 sm:h-14 md:h-16 w-auto object-contain origin-left scale-125" />
           </div>
 
           <div className="flex items-center gap-3">
@@ -641,9 +637,9 @@ const App: React.FC = () => {
       )}
 
       {/* spacer for fixed header */}
-      {phase === GamePhase.LOBBY && <div className="h-16 w-full"></div>}
+      {phase === GamePhase.LOBBY && <div className="w-full" style={{ height: 'calc(64px + env(safe-area-inset-top, 0px))' }}></div>}
 
-      <div className={`w-full max-w-6xl flex flex-col items-center ${phase === GamePhase.LOBBY ? 'mt-6' : 'mt-0'} relative`}>
+      <div className={`w-full max-w-6xl flex flex-col items-center ${phase === GamePhase.LOBBY ? 'mt-4 sm:mt-6' : 'mt-0'} relative`}>
 
         {/* Old language selector removed */}
 
@@ -654,8 +650,8 @@ const App: React.FC = () => {
 
 
         {phase === GamePhase.LOBBY && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-10 w-full max-w-6xl animate-drop px-4 md:px-0">
-            <div className="bg-slate-800/90 backdrop-blur-xl p-6 md:p-10 rounded-3xl border border-blue-500/40 hover:border-blue-500/60 transition-all hover:shadow-blue-500/15 hover:shadow-2xl">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 md:gap-10 w-full max-w-6xl animate-drop px-2 sm:px-4 md:px-0">
+            <div className="bg-slate-800/90 backdrop-blur-xl p-4 sm:p-6 md:p-10 rounded-3xl border border-blue-500/40 hover:border-blue-500/60 transition-all hover:shadow-blue-500/15 hover:shadow-2xl">
               <div className="flex items-center gap-3 mb-8">
                 <div className="w-1 h-8 bg-gradient-to-b from-blue-400 to-cyan-500 rounded-full"></div>
                 <div>
@@ -670,7 +666,7 @@ const App: React.FC = () => {
                 ))}
               </div>
             </div>
-            <div className="bg-slate-800/90 backdrop-blur-xl p-6 md:p-10 rounded-3xl border border-purple-500/40 hover:border-purple-500/60 transition-all hover:shadow-purple-500/15 hover:shadow-2xl">
+            <div className="bg-slate-800/90 backdrop-blur-xl p-4 sm:p-6 md:p-10 rounded-3xl border border-purple-500/40 hover:border-purple-500/60 transition-all hover:shadow-purple-500/15 hover:shadow-2xl">
               <div className="flex items-center gap-3 mb-8">
                 <div className="w-1 h-8 bg-gradient-to-b from-purple-400 to-pink-500 rounded-full"></div>
                 <div>
@@ -685,7 +681,7 @@ const App: React.FC = () => {
                 ))}
               </div>
             </div>
-            <div className="bg-slate-800/90 backdrop-blur-xl p-6 md:p-10 rounded-3xl border border-emerald-500/40 hover:border-emerald-500/60 transition-all hover:shadow-emerald-500/15 hover:shadow-2xl">
+            <div className="bg-slate-800/90 backdrop-blur-xl p-4 sm:p-6 md:p-10 rounded-3xl border border-emerald-500/40 hover:border-emerald-500/60 transition-all hover:shadow-emerald-500/15 hover:shadow-2xl">
               <div className="flex items-center gap-3 mb-8">
                 <div className="w-1 h-8 bg-gradient-to-b from-emerald-400 to-cyan-500 rounded-full"></div>
                 <div>
@@ -760,7 +756,7 @@ const App: React.FC = () => {
                     </div>
                     <button
                       onClick={handleStartIntro}
-                      className="px-12 py-4 bg-gradient-to-r from-green-600 to-green-500 hover:from-green-500 hover:to-green-400 text-white font-bold rounded-lg transition-all transform hover:scale-105 active:scale-95 shadow-lg"
+                      className="px-10 sm:px-12 py-4 bg-gradient-to-r from-green-600 to-green-500 hover:from-green-500 hover:to-green-400 text-white font-bold rounded-lg transition-all transform hover:scale-105 active:scale-95 shadow-lg"
                     >
                       🎮 {lang === 'tr' ? 'OYNA' : 'PLAY'}
                     </button>
@@ -772,15 +768,20 @@ const App: React.FC = () => {
                       ⏱️ {lang === 'tr' ? `Gösterim geri sayım: ${timeLeft}s` : `Display countdown: ${timeLeft}s`}
                     </div>
                   )}
+                  {phase === GamePhase.ACTION_PHASE && (
+                    <div className="px-4 py-2 rounded-full bg-slate-900/70 border border-amber-400/40 text-amber-200 font-bold text-sm">
+                      ⏱️ {lang === 'tr' ? `Seçim geri sayım: ${timeLeft}s` : `Selection countdown: ${timeLeft}s`}
+                    </div>
+                  )}
                   <div className="glass px-6 py-3 rounded-2xl border-l-4 border-blue-500 max-w-lg text-center shadow-xl">
                     <p className="text-base sm:text-lg font-bold italic text-slate-100">{aiMessage || (phase === GamePhase.MEMORY_PHASE ? t.memoryPrompt : t.actionPrompt)}</p>
                   </div>
 
-                    <div className="flex flex-col md:flex-row gap-8 items-center md:items-start justify-center w-full min-h-[450px]">
+                    <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-center md:items-start justify-center w-full min-h-0 md:min-h-[450px]">
                       {(phase === GamePhase.MEMORY_PHASE || phase === GamePhase.SUCCESS) && (
-                        <div className="flex flex-col items-center gap-2 w-48 animate-drop">
+                        <div className="flex flex-col items-center gap-2 w-full max-w-[220px] md:w-48 animate-drop">
                           <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{t.targetStack}</h3>
-                          <div className="flex flex-col-reverse w-full min-h-[350px] bg-slate-800/50 rounded-2xl p-4 border-2 border-dashed border-slate-700">
+                          <div className="flex flex-col-reverse w-full min-h-[220px] md:min-h-[350px] bg-slate-800/50 rounded-2xl p-3 md:p-4 border-2 border-dashed border-slate-700">
                             {targetStack.map((item, idx) => (
                               <div key={idx} className={`${cubeBaseStyle} ${isNumber(item) && currentChapter.id === 2 ? 'number-cube--dark' : ''} ${COLOR_MAP[item]} ${cubeTextStyle}`}>{getItemLabel(item)}</div>
                             ))}
@@ -791,7 +792,7 @@ const App: React.FC = () => {
                       {(phase === GamePhase.ACTION_PHASE || phase === GamePhase.SUCCESS) && (
                         <div className="flex flex-col items-center gap-2 w-full max-w-[16rem] md:w-64 animate-drop">
                           <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">{t.yourStack}</h3>
-                          <div className="flex flex-col-reverse w-full min-h-[350px] md:min-h-[400px] bg-gradient-to-br from-purple-900/30 via-blue-900/30 to-cyan-900/30 rounded-3xl p-4 md:p-6 border-4 border-purple-500/30 shadow-[0_0_50px_rgba(168,85,247,0.2)] relative backdrop-blur-xl">
+                          <div className="flex flex-col-reverse w-full min-h-[220px] md:min-h-[400px] bg-gradient-to-br from-purple-900/30 via-blue-900/30 to-cyan-900/30 rounded-3xl p-3 md:p-6 border-4 border-purple-500/30 shadow-[0_0_50px_rgba(168,85,247,0.2)] relative backdrop-blur-xl">
                             {userStack.map((item, idx) => {
                               const isValidated = !!validationResults && typeof validationResults[idx] === 'boolean';
                               const isCorrect = isValidated && validationResults![idx] === true;
@@ -888,7 +889,7 @@ const App: React.FC = () => {
 
                     {phase === GamePhase.SUCCESS && (
                       <div className="mt-8 animate-drop">
-                        <button onClick={() => startLevel(currentChapter, currentLevel, undefined, false)} className="px-12 py-5 bg-blue-600 hover:bg-blue-500 rounded-2xl font-bold text-2xl animate-bounce shadow-xl border-b-4 border-blue-800">{t.nextStage} →</button>
+                        <button onClick={() => startLevel(currentChapter, currentLevel, undefined, false)} className="px-9 sm:px-12 py-4 sm:py-5 bg-blue-600 hover:bg-blue-500 rounded-2xl font-bold text-lg sm:text-2xl animate-bounce shadow-xl border-b-4 border-blue-800">{t.nextStage} →</button>
                       </div>
                     )}
                   </>
@@ -899,10 +900,10 @@ const App: React.FC = () => {
         )}
 
         {phase === GamePhase.CHAPTER_COMPLETE && (
-          <div className="glass p-12 rounded-3xl text-center max-w-2xl w-full border-t-4 border-emerald-500 shadow-2xl animate-drop">
+          <div className="glass p-6 sm:p-12 rounded-3xl text-center max-w-2xl w-full border-t-4 border-emerald-500 shadow-2xl animate-drop">
             <div className="space-y-8">
-              <div className="text-8xl mb-4">🎉</div>
-              <h2 className="text-5xl font-orbitron font-bold tracking-tighter text-emerald-400">
+              <div className="text-6xl sm:text-8xl mb-4">🎉</div>
+              <h2 className="text-3xl sm:text-5xl font-orbitron font-bold tracking-tighter text-emerald-400">
                 {t.chapterCompleted}
               </h2>
 
@@ -919,7 +920,7 @@ const App: React.FC = () => {
                   setUser(storageService.getUser());
                   setPhase(GamePhase.LOBBY);
                 }}
-                className="w-full bg-emerald-600 hover:bg-emerald-500 p-5 rounded-2xl font-bold text-xl shadow-lg border-b-4 border-emerald-800 hover:scale-105 active:scale-95 transition-transform"
+                className="w-full bg-emerald-600 hover:bg-emerald-500 p-4 sm:p-5 rounded-2xl font-bold text-base sm:text-xl shadow-lg border-b-4 border-emerald-800 hover:scale-105 active:scale-95 transition-transform"
               >
                 {t.nextChapter} →
               </button>
@@ -930,9 +931,14 @@ const App: React.FC = () => {
 
 
         {phase === GamePhase.GAMEOVER && (
-          <div className="glass p-12 rounded-3xl text-center max-w-md w-full border-t-4 border-red-500 shadow-2xl animate-drop">
-            <h2 className="text-5xl font-orbitron font-bold text-red-500 mb-4 tracking-tighter">{t.gameOver}</h2>
-            <button onClick={resetToMenu} className="w-full bg-blue-600 hover:bg-blue-500 p-5 rounded-2xl font-bold text-xl shadow-lg border-b-4 border-blue-800 hover:scale-105 active:scale-95 transition-transform">{t.backToMenu}</button>
+          <div className="glass p-6 sm:p-12 rounded-3xl text-center max-w-md w-full border-t-4 border-red-500 shadow-2xl animate-drop">
+            <h2 className="text-3xl sm:text-5xl font-orbitron font-bold text-red-500 mb-4 tracking-tighter">{t.gameOver}</h2>
+            <div className="space-y-3">
+              <button onClick={handleReplayFromStart} className="w-full bg-emerald-600 hover:bg-emerald-500 p-4 sm:p-5 rounded-2xl font-bold text-base sm:text-xl shadow-lg border-b-4 border-emerald-800 hover:scale-105 active:scale-95 transition-transform">
+                {lang === 'tr' ? 'TEKRAR OYNA' : 'PLAY AGAIN'}
+              </button>
+              <button onClick={resetToMenu} className="w-full bg-blue-600 hover:bg-blue-500 p-4 sm:p-5 rounded-2xl font-bold text-base sm:text-xl shadow-lg border-b-4 border-blue-800 hover:scale-105 active:scale-95 transition-transform">{t.backToMenu}</button>
+            </div>
           </div>
         )}
       </div>

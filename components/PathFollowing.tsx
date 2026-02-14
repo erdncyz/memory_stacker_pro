@@ -6,6 +6,7 @@ export interface PathFollowingProps {
   onComplete: (success: boolean) => void;
   lang: Language;
   lives?: number;
+  restartToken?: number;
   onBack?: () => void;
   onHome?: () => void;
 }
@@ -81,6 +82,7 @@ export const PathFollowing: React.FC<PathFollowingProps> = ({
   onComplete,
   lang,
   lives = 3,
+  restartToken = 0,
   onBack,
   onHome
 }) => {
@@ -115,6 +117,23 @@ export const PathFollowing: React.FC<PathFollowingProps> = ({
       error: ''
     });
   }, [stageNo]);
+
+  // Retry same stage after a wrong move without going back to menu
+  useEffect(() => {
+    if (restartToken <= 0) return;
+    const path = PATHS[Math.min(stageNo, 10)] || PATHS[10];
+    const rows = path.length;
+    setShowNextPhaseButton(false);
+    setGameState({
+      phase: 'show',
+      correctPath: path,
+      userPath: [],
+      gridState: Array(rows).fill(null).map(() => Array(GRID_COLS).fill('neutral')),
+      timeLeft: SHOW_TIME,
+      showPath: true,
+      error: ''
+    });
+  }, [restartToken, stageNo]);
 
   // Initialize grid with path highlighting
   useEffect(() => {
@@ -237,19 +256,6 @@ export const PathFollowing: React.FC<PathFollowingProps> = ({
     }, 1500);
   };
 
-  const handleReset = () => {
-    setShowNextPhaseButton(false);
-    setGameState({
-      phase: 'show',
-      correctPath: PATHS[Math.min(stageNo, 10)] || PATHS[10],
-      userPath: [],
-      gridState: Array(gridRows).fill(null).map(() => Array(GRID_COLS).fill('neutral')),
-      timeLeft: SHOW_TIME,
-      showPath: true,
-      error: ''
-    });
-  };
-
   const handleNextPhase = () => {
     setShowNextPhaseButton(false);
     onComplete(true);
@@ -292,7 +298,7 @@ export const PathFollowing: React.FC<PathFollowingProps> = ({
 
   return (
     <div
-      className="min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden"
+      className="min-h-[100dvh] flex flex-col items-center justify-start p-2 sm:p-4 relative overflow-x-hidden overflow-y-auto"
       style={{
         background: 'linear-gradient(135deg, #667eea 0%, #764ba2 25%, #f093fb 50%, #4facfe 75%, #00f2fe 100%)',
         backgroundSize: '400% 400%',
@@ -408,13 +414,13 @@ export const PathFollowing: React.FC<PathFollowingProps> = ({
             </div>
 
             {/* Grid */}
-            <div className="mb-4 p-4 md:mb-8 md:p-8 bg-slate-800/50 rounded-xl border border-cyan-500/30">
+            <div className="mb-4 p-3 sm:p-4 md:mb-8 md:p-8 bg-slate-800/50 rounded-xl border border-cyan-500/30 w-full max-w-md">
               <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${GRID_COLS}, minmax(0, 1fr))` }}>
                 {Array(gridRows).fill(null).map((_, row) =>
                   Array(GRID_COLS).fill(null).map((_, col) => {
                     const cellState = gameState.gridState[row]?.[col] || 'neutral';
 
-                    let cellClass = 'w-16 h-16 md:w-20 md:h-20 rounded-2xl font-bold text-xl cursor-pointer relative transition-all duration-300 transform hover:scale-110 border-4 ';
+                    let cellClass = 'w-14 h-14 sm:w-16 sm:h-16 md:w-20 md:h-20 rounded-2xl font-bold text-lg sm:text-xl cursor-pointer relative transition-all duration-300 transform hover:scale-110 border-4 ';
 
                     if (gameState.phase === 'show') {
                       cellClass += cellState === 'highlight'
@@ -486,21 +492,14 @@ export const PathFollowing: React.FC<PathFollowingProps> = ({
                     </div>
                     {lives === 0 && (
                       <p className="text-yellow-400 text-sm font-bold">
-                        {lang === 'tr' ? '⚠️ Canların bitti! İlk aşamaya dönüyorsun.' : '⚠️ Out of lives! Returning to first stage.'}
+                        {lang === 'tr' ? '⚠️ Canların bitti! Oyun bitti ekranı açılıyor.' : '⚠️ Out of lives! Opening game over screen.'}
                       </p>
                     )}
                   </div>
 
-                  <div className="flex flex-col gap-4">
-                    <button
-                      onClick={() => {
-                        handleReset();
-                      }}
-                      className="w-full px-8 py-4 bg-gradient-to-r from-orange-600 to-orange-500 hover:from-orange-500 hover:to-orange-400 text-white text-xl font-bold rounded-xl transition-all transform hover:scale-105 active:scale-95 shadow-lg"
-                    >
-                      🔄 {t.tryAgain}
-                    </button>
-                  </div>
+                  <p className="text-center text-slate-300 text-sm">
+                    {lang === 'tr' ? 'Devam ediliyor...' : 'Continuing...'}
+                  </p>
                 </div>
               </div>
             )}
@@ -533,10 +532,10 @@ export const PathFollowing: React.FC<PathFollowingProps> = ({
 
             {/* Finish Button - Fixed at bottom */}
             {gameState.phase === 'result' && showNextPhaseButton && (
-              <div className="fixed bottom-8 left-1/2 transform -translate-x-1/2 z-[60] animate-fadeIn">
+              <div className="fixed left-1/2 transform -translate-x-1/2 z-[60] animate-fadeIn" style={{ bottom: 'max(12px, env(safe-area-inset-bottom, 0px))' }}>
                 <button
                   onClick={handleNextPhase}
-                  className="px-16 py-6 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white text-2xl font-bold rounded-xl transition-all transform hover:scale-105 active:scale-95 shadow-lg animate-pulse"
+                  className="px-10 sm:px-16 py-4 sm:py-6 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white text-lg sm:text-2xl font-bold rounded-xl transition-all transform hover:scale-105 active:scale-95 shadow-lg animate-pulse"
                 >
                   {stageNo < 10 ? (lang === 'tr' ? '🎯 BİTİR' : '🎯 FINISH') : (lang === 'tr' ? '🏆 BİTİR' : '🏆 FINISH')}
                 </button>

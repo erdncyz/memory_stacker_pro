@@ -5,12 +5,25 @@
 :root {
   --bg: #0f172a;
   --fg: #f8fafc;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
 }
 
 /* Small sensible defaults */
 * { box-sizing: border-box; }
-html,body,#root { height: 100%; }
-body { margin: 0; background: var(--bg); color: var(--fg); }
+html,body,#root { height: 100%; min-height: 100dvh; width: 100%; overflow-x: hidden; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+}
+button, [role="button"] {
+  touch-action: manipulation;
+}
 
 /* Example utility override you can expand */
 .container { max-width: 1200px; margin: 0 auto; padding: 1rem; }
@@ -75,21 +88,21 @@ body { margin: 0; background: var(--bg); color: var(--fg); }
 /* Unified stage shell for centered mobile-like game screens */
 .stage-frame {
   width: min(100%, 430px);
+  max-width: calc(100vw - var(--safe-left) - var(--safe-right) - 8px);
   margin: 0 auto;
-  height: fit-content;
+  height: auto;
   min-height: 0;
-  max-height: calc(100vh - 2rem);
+  max-height: none;
   border: 1px solid rgba(64, 86, 110, 0.7);
   background: rgba(15, 28, 47, 0.82);
   backdrop-filter: blur(8px);
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: hidden;
   position: relative;
   box-shadow: 0 24px 70px rgba(2, 6, 23, 0.65);
 }
 
 .stage-topbar {
-  height: 86px;
+  min-height: 78px;
   border-bottom: 1px solid rgba(97, 128, 168, 0.35);
   background: linear-gradient(180deg, rgba(20, 35, 62, 0.92) 0%, rgba(28, 39, 71, 0.85) 100%);
   display: flex;
@@ -101,7 +114,7 @@ body { margin: 0; background: var(--bg); color: var(--fg); }
 }
 
 .stage-content {
-  padding: 18px 16px 20px;
+  padding: 16px 14px calc(16px + var(--safe-bottom));
 }
 
 .stage-panel {
@@ -145,10 +158,14 @@ body { margin: 0; background: var(--bg); color: var(--fg); }
 
 @media (max-width: 640px) {
   .stage-frame {
-    width: min(100%, 390px);
-    max-height: calc(100vh - 1rem);
+    width: min(100%, 420px);
+    max-width: calc(100vw - var(--safe-left) - var(--safe-right) - 8px);
   }
   .stage-main-title {
-    font-size: 1.6rem;
+    font-size: 1.42rem;
+  }
+  .stage-topbar {
+    min-height: 72px;
+    padding: 0 12px;
   }
 }

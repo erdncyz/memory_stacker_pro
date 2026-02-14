@@ -13,6 +13,7 @@ export interface MatchingMemoryProps {
   onComplete: (success: boolean, resetToStage1?: boolean) => void;
   lang: Language;
   stageNo: number;
+  lives?: number;
   chapterId?: number;
   transitionMessage?: string;
 
@@ -34,6 +35,7 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
   onComplete,
   lang,
   stageNo,
+  lives = 3,
   chapterId,
   transitionMessage,
 
@@ -73,11 +75,8 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
   const [message, setMessage] = useState<string>('');
   const [viewport, setViewport] = useState({ width: 1024, height: 768 });
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
-  const [wrongAttempts, setWrongAttempts] = useState<number>(3);
   const [showIntro, setShowIntro] = useState<boolean>(true);
   const [showNextPhaseButton, setShowNextPhaseButton] = useState<boolean>(false);
-  const [showGameOverModal, setShowGameOverModal] = useState<boolean>(false);
-  const [isResetting, setIsResetting] = useState<boolean>(false);
   const [targetItems, setTargetItems] = useState<EmojiItem[]>([]);
   const [foundTargets, setFoundTargets] = useState<string[]>([]);
   const isFindMode = chapterId === 11;
@@ -121,10 +120,9 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
     initializeCards();
   }, [items, viewTime, stageNo, isFindMode]);
 
-  // Reset wrong attempts only when returning to stage 1
+  // Show intro only on stage 1
   useEffect(() => {
     if (stageNo === 1) {
-      setWrongAttempts(3);
       setShowIntro(true);
     } else {
       // Diğer aşamalarda intro'yu gösterme, hemen oyuna başla
@@ -227,21 +225,11 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
         }, 400);
       } else {
         setMessage('✗ Yanlış!');
-        const newWrongAttempts = wrongAttempts - 1;
-        setWrongAttempts(newWrongAttempts);
         setTimeout(() => {
-          if (newWrongAttempts <= 0) {
-            setShowGameOverModal(true);
-            setIsProcessing(false);
-            return;
-          }
-          setCards(prev =>
-            prev.map(card =>
-              card.id === clickedCardId ? { ...card, isRevealed: false } : card
-            )
-          );
+          setCards(prev => prev.map(card => (card.id === clickedCardId ? { ...card, isRevealed: false } : card)));
           setMessage('');
           setIsProcessing(false);
+          onComplete(false);
         }, 500);
       }
       return;
@@ -298,21 +286,11 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
         } else {
           setMessage('✗ Yanlış eşleştirme!');
 
-          // Decrease wrong attempts
-          const newWrongAttempts = wrongAttempts - 1;
-          setWrongAttempts(newWrongAttempts);
-
           // Get all currently matched cards
           const matchedCardIds = cards.filter(c => c.isMatched).map(c => c.id);
 
           // After mismatch, close newly selected cards AND all previously matched cards
           setTimeout(() => {
-            // If no more attempts left, show game over modal
-            if (newWrongAttempts <= 0) {
-              setShowGameOverModal(true);
-              return;
-            }
-
             setCards(prev =>
               prev.map(card => {
                 // If it's one of the newly selected cards OR one of the matched cards, close it
@@ -324,6 +302,7 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
             );
             setMatchedPairs(0); // Reset matched pairs count
             setMessage('');
+            onComplete(false);
           }, 600);
         }
 
@@ -341,7 +320,7 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
       );
       setSelectedCards(newSelected);
     }
-  }, [selectedCards, cards, phase, isProcessing, onComplete, isFindMode, targetItems, wrongAttempts]);
+  }, [selectedCards, cards, phase, isProcessing, onComplete, isFindMode, targetItems]);
 
   const handleStart = () => {
     setShowIntro(false);
@@ -359,32 +338,6 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
   const handleNextPhase = () => {
     setShowNextPhaseButton(false);
     onComplete(true);
-  };
-
-  const handleRetry = () => {
-    // Set resetting flag to hide all content immediately
-    setIsResetting(true);
-
-    // Reset all states
-    setWrongAttempts(3);
-    setShowIntro(true);
-    setPhase('show');
-    setSelectedCards([]);
-    setMatchedPairs(0);
-    setMessage('');
-    setShowNextPhaseButton(false);
-    setTargetItems([]);
-    setFoundTargets([]);
-    setIsProcessing(false);
-    setShowGameOverModal(false);
-
-    // Call onComplete immediately to reset to stage 1
-    onComplete(false, true);
-
-    // Reset the flag after a brief moment
-    setTimeout(() => {
-      setIsResetting(false);
-    }, 100);
   };
 
   const totalPairs = items.length;
@@ -408,8 +361,9 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
   const gridRows = isFindMode ? 3 : Math.max(1, Math.ceil(totalCards / gridCols));
   const gridGapPx = 4;
   const reservedHeight = Math.min(320, Math.max(200, Math.round(viewport.height * 0.35)));
-  const availableWidth = Math.max(200, viewport.width - 32);
-  const availableHeight = Math.max(160, viewport.height - reservedHeight);
+  const frameMaxWidth = Math.min(430, viewport.width - 24);
+  const availableWidth = Math.max(200, frameMaxWidth - 28);
+  const availableHeight = Math.max(160, viewport.height - reservedHeight - 20);
   const rawCardSize = Math.min(
     (availableWidth - gridGapPx * (gridCols - 1)) / gridCols,
     (availableHeight - gridGapPx * (gridRows - 1)) / gridRows
@@ -419,7 +373,7 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
   const cardFontSize = Math.max(18, Math.min(64, Math.floor(cardSize * (isFindMode ? 0.7 : 0.6))));
 
   return (
-    <div className="relative flex flex-col items-center justify-center min-h-screen bg-gradient-to-br from-purple-900 via-blue-900 to-cyan-900 p-4 overflow-hidden">
+    <div className="relative flex flex-col items-center justify-start min-h-[100dvh] bg-gradient-to-br from-purple-900 via-blue-900 to-cyan-900 p-2 sm:p-4 overflow-x-hidden overflow-y-auto">
       {/* Background Image */}
       <div className="fixed inset-0 z-0 pointer-events-none">
         <div className="absolute inset-0 bg-gradient-to-br from-purple-900/80 via-blue-900/80 to-cyan-900/80" aria-hidden="true" />
@@ -461,21 +415,12 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
 
           <div className="flex items-center gap-1 bg-slate-900/70 px-3 py-1.5 rounded-xl border border-slate-700/60">
             {[...Array(3)].map((_, i) => (
-              <span key={i} className={`text-lg transition-all ${i < (3 - wrongAttempts) ? 'opacity-100' : 'opacity-30 grayscale'}`}>❤️</span>
+              <span key={i} className={`text-lg transition-all ${i < lives ? 'opacity-100' : 'opacity-30 grayscale'}`}>❤️</span>
             ))}
           </div>
         </div>
 
         <div className="stage-content">
-        {/* Show white screen during reset to hide old content */}
-        {isResetting && (
-          <div className="fixed inset-0 bg-gradient-to-br from-purple-900 via-blue-900 to-cyan-900 z-[150] flex items-center justify-center">
-            <div className="text-white text-2xl font-bold animate-pulse">
-              {lang === 'tr' ? 'Yükleniyor...' : 'Loading...'}
-            </div>
-          </div>
-        )}
-
         <div className="stage-section-title">
           <div>
             <div className="stage-stage-label">{lang === 'tr' ? `Aşama ${stageNo}` : `Stage ${stageNo}`}</div>
@@ -584,83 +529,16 @@ export const MatchingMemory: React.FC<MatchingMemoryProps> = ({
 
       {/* Next Phase Button - Fixed at bottom */}
       {!showIntro && showNextPhaseButton && (
-        <div className="fixed bottom-8 left-1/2 transform -translate-x-1/2 z-50 animate-fadeIn">
+        <div className="fixed left-1/2 transform -translate-x-1/2 z-50 animate-fadeIn" style={{ bottom: 'max(12px, env(safe-area-inset-bottom, 0px))' }}>
           <button
             onClick={handleNextPhase}
-            className="px-16 py-6 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white text-2xl font-bold rounded-2xl transition-all transform hover:scale-105 active:scale-95 shadow-2xl shadow-emerald-500/50 animate-pulse"
+            className="px-10 sm:px-16 py-4 sm:py-6 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white text-lg sm:text-2xl font-bold rounded-2xl transition-all transform hover:scale-105 active:scale-95 shadow-2xl shadow-emerald-500/50 animate-pulse"
           >
             {lang === 'tr' ? '🎯 BİTİR' : '🎯 FINISH'}
           </button>
         </div>
       )}
 
-      {/* Game Over Modal - Modern Glassmorphism Design */}
-      {showGameOverModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-gradient-to-br from-black/60 via-purple-900/40 to-black/60 backdrop-blur-xl animate-fadeIn">
-          <div className="relative max-w-lg w-full mx-4 animate-drop">
-            {/* Glow effect */}
-            <div className="absolute inset-0 bg-gradient-to-r from-red-500/30 via-pink-500/30 to-purple-500/30 rounded-[2.5rem] blur-2xl"></div>
-
-            {/* Main card with glassmorphism */}
-            <div className="relative bg-white/10 backdrop-blur-2xl rounded-[2.5rem] p-6 md:p-10 border border-white/20 shadow-[0_8px_32px_0_rgba(0,0,0,0.37)]">
-              {/* Decorative circles */}
-              <div className="absolute -top-12 -right-12 w-32 h-32 bg-gradient-to-br from-pink-400/30 to-red-400/30 rounded-full blur-3xl"></div>
-              <div className="absolute -bottom-12 -left-12 w-32 h-32 bg-gradient-to-br from-purple-400/30 to-blue-400/30 rounded-full blur-3xl"></div>
-
-              <div className="text-center mb-10">
-                {/* Icon container */}
-                <div className="mb-6 relative inline-block">
-                  <div className="absolute inset-0 bg-gradient-to-br from-red-400 to-pink-500 rounded-full blur-xl opacity-60"></div>
-                  <div className="relative w-24 h-24 mx-auto bg-gradient-to-br from-red-400/20 to-pink-500/20 backdrop-blur-lg rounded-full flex items-center justify-center border border-white/30 shadow-xl">
-                    <span className="text-6xl">💔</span>
-                  </div>
-                </div>
-
-                <h2 className="text-3xl md:text-5xl font-black mb-4 bg-gradient-to-r from-red-300 via-pink-300 to-purple-300 bg-clip-text text-transparent drop-shadow-lg">
-                  {lang === 'tr' ? 'Üzgünüz!' : 'Sorry!'}
-                </h2>
-
-                <div className="space-y-3 mb-8">
-                  <p className="text-2xl font-semibold text-white/90">
-                    {lang === 'tr'
-                      ? 'Tüm haklarınız bitti'
-                      : 'You ran out of attempts'}
-                  </p>
-                  <p className="text-lg text-white/70">
-                    {lang === 'tr'
-                      ? 'Pes etme! Tekrar denemeye hazır mısın?'
-                      : 'Don\'t give up! Ready to try again?'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-4">
-                {/* Primary action button */}
-                <button
-                  onClick={handleRetry}
-                  className="group relative w-full px-8 py-5 bg-gradient-to-r from-emerald-500 via-green-500 to-teal-500 hover:from-emerald-400 hover:via-green-400 hover:to-teal-400 text-white text-xl font-bold rounded-2xl transition-all duration-300 transform hover:scale-[1.02] active:scale-95 shadow-[0_8px_24px_rgba(16,185,129,0.4)] hover:shadow-[0_12px_32px_rgba(16,185,129,0.6)] border border-white/20"
-                >
-                  <span className="flex items-center justify-center gap-3">
-                    <span className="text-2xl group-hover:rotate-[360deg] transition-transform duration-500">🔄</span>
-                    <span>{lang === 'tr' ? 'Yeniden Dene' : 'Try Again'}</span>
-                  </span>
-                </button>
-
-                {/* Secondary action button */}
-                <button
-                  onClick={() => onBack?.()}
-                  className="group relative w-full px-8 py-4 bg-white/10 hover:bg-white/20 backdrop-blur-lg text-white text-lg font-semibold rounded-2xl transition-all duration-300 transform hover:scale-[1.02] active:scale-95 border border-white/20 hover:border-white/40"
-                >
-                  <span className="flex items-center justify-center gap-3">
-                    <span className="text-xl group-hover:-translate-x-1 transition-transform">←</span>
-                    <span>{lang === 'tr' ? 'Bölüm Seçimi' : 'Chapter Select'}</span>
-                  </span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };
