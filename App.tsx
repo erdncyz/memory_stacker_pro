@@ -45,6 +45,8 @@ const App: React.FC = () => {
   const [matchingTransitionMessage, setMatchingTransitionMessage] = useState<string>("");
   const [isPathFollowingActive, setIsPathFollowingActive] = useState<boolean>(false);
   const [pathRetryToken, setPathRetryToken] = useState<number>(0);
+  const [openChapterId, setOpenChapterId] = useState<number | null>(null);
+  const [openStagePanels, setOpenStagePanels] = useState<{ stage1: boolean; stage2: boolean }>({ stage1: false, stage2: false });
 
   // UI State
   const [lastValidationByCheck, setLastValidationByCheck] = useState<boolean>(false);
@@ -70,9 +72,10 @@ const App: React.FC = () => {
     setChecksRemaining(CHECK_LIMIT_PER_CHAPTER);
 
     // Handle path following game
-    if (chapter.isPathFollowing) {
+    if (chapter.isPathFollowing || chapter.id === 10) {
       setCurrentLevel(levelNum);
       setCurrentChapter(chapter);
+      setIsMatchingGameActive(false);
       setIsPathFollowingActive(true);
       return;
     }
@@ -341,6 +344,7 @@ const App: React.FC = () => {
   };
 
   const handleChapterSelect = (chapter: Chapter) => {
+    setOpenChapterId(null);
     setCurrentChapter(chapter);
     setCurrentLevel(1);
     setLives(INITIAL_LIVES);
@@ -357,6 +361,14 @@ const App: React.FC = () => {
     setIsMatchingGameActive(false);
     setIsPathFollowingActive(false);
     startLevel(currentChapter, 1, undefined, true);
+  };
+
+  const toggleChapterCard = (chapterId: number) => {
+    setOpenChapterId(prev => (prev === chapterId ? null : chapterId));
+  };
+
+  const toggleStagePanel = (panel: 'stage1' | 'stage2') => {
+    setOpenStagePanels(prev => ({ ...prev, [panel]: !prev[panel] }));
   };
 
   // updated: larger hit target, stronger weight and subtle elevation for better readability
@@ -384,7 +396,7 @@ const App: React.FC = () => {
   }
 
   // Render path following game
-  if (isPathFollowingActive && currentChapter.isPathFollowing) {
+  if (isPathFollowingActive) {
     return (
       <PathFollowing
         stageNo={currentLevel}
@@ -505,51 +517,68 @@ const App: React.FC = () => {
 
 
         {phase === GamePhase.LOBBY && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 md:gap-10 w-full max-w-6xl animate-drop px-2 sm:px-4 md:px-0">
-            <div className="bg-slate-800/90 backdrop-blur-xl p-4 sm:p-6 md:p-10 rounded-3xl border border-blue-500/40 hover:border-blue-500/60 transition-all hover:shadow-blue-500/15 hover:shadow-2xl">
-              <div className="flex items-center gap-3 mb-8">
-                <div className="w-1 h-8 bg-gradient-to-b from-blue-400 to-cyan-500 rounded-full"></div>
-                <div>
-                  <div className="text-blue-300 text-xs font-bold uppercase tracking-wider opacity-75">Aşama 1</div>
-                  <div className="text-2xl font-bold bg-gradient-to-r from-blue-400 to-cyan-300 bg-clip-text text-transparent uppercase tracking-tight">TEMELLER</div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 items-start gap-4 sm:gap-6 md:gap-10 w-full max-w-6xl animate-drop px-2 sm:px-4 md:px-0">
+            <div className="self-start h-fit bg-slate-800/90 backdrop-blur-xl p-4 sm:p-6 md:p-10 rounded-3xl border border-blue-500/40 hover:border-blue-500/60 transition-all hover:shadow-blue-500/15 hover:shadow-2xl">
+              <button onClick={() => toggleStagePanel('stage1')} className="w-full text-left flex items-center justify-between mb-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-1 h-8 bg-gradient-to-b from-blue-400 to-cyan-500 rounded-full"></div>
+                  <div>
+                    <div className="text-blue-300 text-xs font-bold uppercase tracking-wider opacity-75">Aşama 1</div>
+                    <div className="text-2xl font-bold bg-gradient-to-r from-blue-400 to-cyan-300 bg-clip-text text-transparent uppercase tracking-tight">TEMELLER</div>
+                  </div>
                 </div>
-              </div>
-              <p className="text-slate-400 text-xs mb-6 leading-relaxed">Temel kavramları öğrenin ve hafızanız geliştirin</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-5">
-                {CHAPTERS.slice(0, 4).map(chapter => (
-                  <ChapterCard key={chapter.id} chapter={chapter} user={user} onClick={() => handleChapterSelect(chapter)} />
-                ))}
-              </div>
+                <span className={`text-slate-300 text-xs transition-transform duration-300 ${openStagePanels.stage1 ? 'rotate-180' : ''}`}>▼</span>
+              </button>
+              {openStagePanels.stage1 && (
+                <div className="animate-fadeIn">
+                  <p className="text-slate-400 text-xs mb-6 leading-relaxed">Temel kavramları öğrenin ve hafızanız geliştirin</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-5">
+                    {CHAPTERS.slice(0, 4).map(chapter => (
+                      <ChapterCard
+                        key={chapter.id}
+                        chapter={chapter}
+                        user={user}
+                        expanded={openChapterId === chapter.id}
+                        onToggle={() => toggleChapterCard(chapter.id)}
+                        onClick={() => handleChapterSelect(chapter)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
-            <div className="bg-slate-800/90 backdrop-blur-xl p-4 sm:p-6 md:p-10 rounded-3xl border border-purple-500/40 hover:border-purple-500/60 transition-all hover:shadow-purple-500/15 hover:shadow-2xl">
-              <div className="flex items-center gap-3 mb-8">
-                <div className="w-1 h-8 bg-gradient-to-b from-purple-400 to-pink-500 rounded-full"></div>
-                <div>
-                  <div className="text-purple-300 text-xs font-bold uppercase tracking-wider opacity-75">Aşama 2</div>
-                  <div className="text-2xl font-bold bg-gradient-to-r from-purple-400 to-pink-300 bg-clip-text text-transparent uppercase tracking-tight">KARMA</div>
+            <div className="self-start h-fit bg-slate-800/90 backdrop-blur-xl p-4 sm:p-6 md:p-10 rounded-3xl border border-purple-500/40 hover:border-purple-500/60 transition-all hover:shadow-purple-500/15 hover:shadow-2xl">
+              <button onClick={() => toggleStagePanel('stage2')} className="w-full text-left flex items-center justify-between mb-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-1 h-8 bg-gradient-to-b from-purple-400 to-pink-500 rounded-full"></div>
+                  <div>
+                    <div className="text-purple-300 text-xs font-bold uppercase tracking-wider opacity-75">Aşama 2</div>
+                    <div className="text-2xl font-bold bg-gradient-to-r from-purple-400 to-pink-300 bg-clip-text text-transparent uppercase tracking-tight">KARMA</div>
+                  </div>
                 </div>
-              </div>
-              <p className="text-slate-400 text-xs mb-6 leading-relaxed">Birden fazla kategoride ustalışın ve zorlukları aşın</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-5">
-                {CHAPTERS.slice(4, 8).map(chapter => (
-                  <ChapterCard key={chapter.id} chapter={chapter} user={user} onClick={() => handleChapterSelect(chapter)} />
-                ))}
-              </div>
-            </div>
-            <div className="bg-slate-800/90 backdrop-blur-xl p-4 sm:p-6 md:p-10 rounded-3xl border border-emerald-500/40 hover:border-emerald-500/60 transition-all hover:shadow-emerald-500/15 hover:shadow-2xl">
-              <div className="flex items-center gap-3 mb-8">
-                <div className="w-1 h-8 bg-gradient-to-b from-emerald-400 to-cyan-500 rounded-full"></div>
-                <div>
-                  <div className="text-emerald-300 text-xs font-bold uppercase tracking-wider opacity-75">Aşama 3</div>
-                  <div className="text-2xl font-bold bg-gradient-to-r from-emerald-400 to-cyan-300 bg-clip-text text-transparent uppercase tracking-tight">EŞLEŞTİRME OYUNU</div>
+                <span className={`text-slate-300 text-xs transition-transform duration-300 ${openStagePanels.stage2 ? 'rotate-180' : ''}`}>▼</span>
+              </button>
+              {openStagePanels.stage2 && (
+                <div className="animate-fadeIn">
+                  <p className="text-slate-400 text-xs mb-6 leading-relaxed">Birden fazla kategoride ustalışın ve zorlukları aşın</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-5">
+                    {CHAPTERS.slice(4).map((chapter, idx, arr) => {
+                      const isLastSingle = arr.length % 2 === 1 && idx === arr.length - 1;
+                      return (
+                        <div key={chapter.id} className={isLastSingle ? 'sm:col-span-2' : ''}>
+                          <ChapterCard
+                            chapter={chapter}
+                            user={user}
+                            expanded={openChapterId === chapter.id}
+                            onToggle={() => toggleChapterCard(chapter.id)}
+                            onClick={() => handleChapterSelect(chapter)}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-              <p className="text-slate-400 text-xs mb-6 leading-relaxed">Kartları eşleştirerek hafızanızı geliştirin</p>
-              <div className="grid grid-cols-1 gap-3 md:gap-5">
-                {CHAPTERS.slice(8, 11).map(chapter => (
-                  <ChapterCard key={chapter.id} chapter={chapter} user={user} onClick={() => handleChapterSelect(chapter)} />
-                ))}
-              </div>
+              )}
             </div>
           </div>
         )}
@@ -1123,7 +1152,7 @@ const App: React.FC = () => {
 };
 
 // Chapter Card
-const ChapterCard = ({ chapter, user, onClick }: any) => {
+const ChapterCard = ({ chapter, user, onClick, expanded, onToggle }: any) => {
   // Tüm bölümler kilit açık
   const isUnlocked = true;
   const chapterColors = [
@@ -1139,9 +1168,9 @@ const ChapterCard = ({ chapter, user, onClick }: any) => {
   const colors = chapterColors[chapter.id % chapterColors.length];
 
   return (
-    <button
-      onClick={onClick}
-      className={`relative overflow-hidden p-5 rounded-2xl border transition-all transform duration-300 group ${colors.bg} ${colors.border} ${colors.hover} hover:scale-105 shadow-lg hover:shadow-xl active:scale-95 cursor-pointer backdrop-blur-sm`}
+    <div
+      onClick={onToggle}
+      className={`relative w-full overflow-hidden p-3 rounded-xl border transition-all duration-300 group ${colors.bg} ${colors.border} ${colors.hover} shadow-md hover:shadow-lg backdrop-blur-sm cursor-pointer`}
     >
       {chapter.id === 1 && (
         <div
@@ -1149,11 +1178,30 @@ const ChapterCard = ({ chapter, user, onClick }: any) => {
           aria-hidden="true"
         />
       )}
-      <div className="text-left relative z-20">
-        <div className={`text-[10px] font-bold ${colors.text} uppercase tracking-wider mb-2 opacity-90`}>Bölüm {chapter.id}</div>
-        <div className="text-sm font-bold text-white leading-tight line-clamp-2">{chapter.name}</div>
+      <div className="w-full text-left relative z-20">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <div className={`text-[9px] font-bold ${colors.text} uppercase tracking-wider mb-1 opacity-90`}>Bölüm {chapter.id}</div>
+            <div className="text-[13px] sm:text-sm font-bold text-white leading-tight">{chapter.name}</div>
+          </div>
+          <span className={`text-white/70 text-xs transition-transform duration-300 ${expanded ? 'rotate-180' : ''}`}>▼</span>
+        </div>
       </div>
-    </button>
+
+      {expanded && (
+        <div className="relative z-20 mt-3 pt-3 border-t border-white/10 animate-fadeIn">
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onClick();
+            }}
+            className="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors"
+          >
+            OYNA
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 

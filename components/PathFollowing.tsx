@@ -84,6 +84,7 @@ export const PathFollowing: React.FC<PathFollowingProps> = ({
   onBack,
   onHome
 }) => {
+  const lang = 'tr';
   // Grid rows based on path length (vertical layout)
   const currentPath = PATHS[Math.min(stageNo, 10)] || PATHS[10];
   const gridRows = currentPath.length;

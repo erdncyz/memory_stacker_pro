@@ -22,7 +22,7 @@ export const FIND_ITEMS = [
 export const CHAPTERS: Chapter[] = [
   // 1. ETAP
   { id: 1, name: "Renkler", items: COLORS },
-  { id: 2, name: "Görsel Bulma", items: FIND_ITEMS, isMatching: true },
+  { id: 2, name: "Görsel Eşleştirme", items: FIND_ITEMS, isMatching: true },
   { id: 3, name: "Ülkeler", items: COUNTRIES },
   { id: 4, name: "Sporlar", items: SPORTS },
   // 2. ETAP (Karma)
@@ -54,9 +54,7 @@ export const CHAPTERS: Chapter[] = [
     isMixed: true,
     categories: [NUMBERS, SPORTS]
   },
-  // 3. ETAP (Eşleştirme)
-  { id: 9, name: "Eşleştirme Oyunu", items: MATCHING_ITEMS, isMatching: true },
-  // 3. ETAP Bölüm 2 (Yol İzini Sür)
+  // 3. ETAP (Yol İzini Sür)
   { id: 10, name: "Yolun İzini Sür", items: [], isPathFollowing: true },
 ];
 
@@ -117,8 +115,8 @@ export const getLevelConfig = (chapterId: number, stageNo: number): LevelConfig 
       layerCount: 12
     };
   }
-  // 3. ETAP - Matching Game (ID 9+)
-  if (chapterId >= 9) {
+  // 3. ETAP - Matching Game (legacy ID 9)
+  if (chapterId === 9) {
     const pairCount = 3 + (stageNo - 1); // 1. aşama 3 çift (6 kart), 2. aşama 4 çift (8 kart) ... 10. aşama 12 çift (24 kart)
     return { chapterId, stageNo, viewTime: 7, actionTime: 20 + stageNo * 1.5, layerCount: pairCount };
   }
