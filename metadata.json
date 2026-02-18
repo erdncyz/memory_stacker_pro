@@ -1,6 +1,6 @@
 {
-  "name": "Memory Stacker Pro",
-  "description": "A high-stakes memory-based stacking game where you reconstruct complex sequences under pressure.",
+  "name": "Mind Tower Pro",
+  "description": "A high-stakes sequence stacking game where you reconstruct complex patterns under pressure.",
   "requestFramePermissions": [
     "microphone"
   ]

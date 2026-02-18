@@ -495,7 +495,7 @@ const App: React.FC = () => {
       {phase === GamePhase.LOBBY && (
         <div className="fixed top-0 left-0 w-full z-50 bg-[#3C3063] backdrop-blur-md border-b border-white/5 px-3 sm:px-4 py-2 sm:py-3 flex justify-between items-center shadow-lg" style={{ paddingTop: 'calc(8px + env(safe-area-inset-top, 0px))', paddingLeft: 'max(12px, env(safe-area-inset-left, 0px))', paddingRight: 'max(12px, env(safe-area-inset-right, 0px))' }}>
           <div className="flex items-center gap-2">
-            <img src="/logo.png" alt="Memory Stacker Logo" className="h-12 sm:h-14 md:h-16 w-auto object-contain origin-left scale-125" />
+            <img src="/logo.png" alt="Mind Tower Pro Logo" className="h-12 sm:h-14 md:h-16 w-auto object-contain origin-left scale-125" />
           </div>
 
           <div className="flex items-center gap-3">

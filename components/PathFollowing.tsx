@@ -351,9 +351,9 @@ export const PathFollowing: React.FC<PathFollowingProps> = ({
               <div className="stage-panel max-w-md">
                 <h2 className="text-xl font-bold text-white mb-3">{lang === 'tr' ? 'Nasıl Oynanır?' : 'How to Play?'}</h2>
                 <ul className="text-slate-300 space-y-2 text-sm">
-                  <li>✓ {lang === 'tr' ? '5 saniye yolu hatırla' : '5 seconds to memorize the path'}</li>
+                  <li>✓ {lang === 'tr' ? '5 saniye yolu incele' : '5 seconds to study the path'}</li>
                   <li>✓ {lang === 'tr' ? 'Yol görseli kaybolacak' : 'The path will disappear'}</li>
-                  <li>✓ {lang === 'tr' ? 'Hatırladığın yolu takip et' : 'Follow the path from memory'}</li>
+                  <li>✓ {lang === 'tr' ? 'Gördüğün yolu takip et' : 'Follow the shown path'}</li>
                   <li>✓ {lang === 'tr' ? 'Yanlış seçim can harcar' : 'Wrong choice costs a life'}</li>
                   <li>✓ {lang === 'tr' ? 'Toplam 3 hakkınız var' : 'You have 3 lives in total'}</li>
                   <li>✓ {lang === 'tr' ? 'Oyun 10 aşamadan oluşur' : 'The game has 10 stages'}</li>

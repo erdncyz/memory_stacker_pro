@@ -1,7 +1,7 @@
 import { UserData } from '../types';
 
 const STORAGE_KEYS = {
-  USER: 'memory_stacker_user'
+  USER: 'mind_tower_user'
 };
 
 export const storageService = {
@@ -48,5 +48,4 @@ export const storageService = {
   },
 
 };
-
 
